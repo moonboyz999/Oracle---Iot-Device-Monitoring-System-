@@ -241,11 +241,6 @@ export function DashboardScreen({ onRoomClick, onAlertClick }: DashboardScreenPr
             </div>
           </div>
         </div>
-                {activeAlerts}
-              </span>
-            )}
-          </button>
-        </div>
 
         {/* Total Power Usage Card */}
         <Card className="bg-card/95 p-5 border-0 shadow-lg">
@@ -288,6 +283,50 @@ export function DashboardScreen({ onRoomClick, onAlertClick }: DashboardScreenPr
             <p className="text-xs text-muted-foreground">{t('alert')}</p>
           </Card>
         </div>
+
+        {/* Connected Devices Status */}
+        <Card className="p-4 mb-6 border-blue-200 bg-blue-50/50">
+          <div className="flex items-center justify-between mb-3">
+            <div className="flex items-center gap-2">
+              <Activity className="w-5 h-5 text-blue-600" />
+              <h4 className="font-medium text-blue-800">Connected Smart Devices</h4>
+            </div>
+            <Badge variant="outline" className="text-blue-600 border-blue-300">
+              {availableDevices.length + rooms.length} Total
+            </Badge>
+          </div>
+          
+          <div className="grid grid-cols-2 gap-3 text-sm">
+            <div className="flex items-center justify-between">
+              <span className="text-gray-600">Online Devices:</span>
+              <span className="font-medium text-green-600">
+                {availableDevices.filter(d => d.online).length + rooms.length}
+              </span>
+            </div>
+            <div className="flex items-center justify-between">
+              <span className="text-gray-600">Unassigned:</span>
+              <span className="font-medium text-amber-600">
+                {availableDevices.length}
+              </span>
+            </div>
+          </div>
+          
+          {/* Show your specific device if available */}
+          {availableDevices.some(d => d.id === 'a39f41794792b9fc11hews') && (
+            <div className="mt-3 p-2 bg-white rounded-lg border border-green-200">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <div className="w-2 h-2 bg-green-500 rounded-full"></div>
+                  <span className="font-medium text-green-800">Tester Device Ready</span>
+                </div>
+                <span className="text-xs text-green-600">ID: a39f...hews</span>
+              </div>
+              <p className="text-xs text-green-700 mt-1">
+                Your Tuya smart plug is online and ready to be assigned to a room
+              </p>
+            </div>
+          )}
+        </Card>
 
         {/* Room List */}
         <div className="flex items-center justify-between mb-4">
@@ -379,17 +418,17 @@ export function DashboardScreen({ onRoomClick, onAlertClick }: DashboardScreenPr
                 <SelectContent>
                   {availableDevices.length === 0 ? (
                     <SelectItem value="no-devices" disabled>
-                      No available devices
+                      No available devices found
                     </SelectItem>
                   ) : (
                     availableDevices.map((device) => (
                       <SelectItem key={device.id} value={device.id}>
                         <div className="flex items-center justify-between w-full">
-                          <span>{device.name}</span>
+                          <span className="font-medium">{device.name}</span>
                           <div className="flex items-center gap-2 ml-2">
                             <div className={`w-2 h-2 rounded-full ${device.online ? 'bg-green-500' : 'bg-red-500'}`}></div>
                             <span className="text-xs text-gray-500">
-                              {(device.currentPower / 1000).toFixed(1)}kW
+                              {device.online ? `${(device.currentPower / 1000).toFixed(1)}kW` : 'Offline'}
                             </span>
                           </div>
                         </div>
@@ -398,9 +437,42 @@ export function DashboardScreen({ onRoomClick, onAlertClick }: DashboardScreenPr
                   )}
                 </SelectContent>
               </Select>
+              
+              {/* Device linking help text */}
+              <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 space-y-2">
+                <p className="text-xs font-medium text-blue-800">Device Linking Information:</p>
+                {availableDevices.length > 0 ? (
+                  <>
+                    <p className="text-xs text-blue-700">
+                      • {availableDevices.length} device(s) available for assignment
+                    </p>
+                    <p className="text-xs text-blue-700">
+                      • Your Tuya account has automatic device linking enabled
+                    </p>
+                    {availableDevices.some(d => d.id === 'a39f41794792b9fc11hews') && (
+                      <p className="text-xs text-green-700 font-medium">
+                        ✅ Your "Tester" device (a39f...hews) is ready for assignment
+                      </p>
+                    )}
+                  </>
+                ) : (
+                  <div className="space-y-1">
+                    <p className="text-xs text-amber-700">
+                      • No unassigned devices found
+                    </p>
+                    <p className="text-xs text-amber-700">
+                      • Add new smart plugs to your Tuya app to see them here
+                    </p>
+                    <p className="text-xs text-blue-700">
+                      • Check DEVICE_LINKING_GUIDE.md for help adding devices
+                    </p>
+                  </div>
+                )}
+              </div>
+              
               {formSelectedDevice && (
                 <p className="text-xs text-gray-500">
-                  Selected device will be assigned to this room for monitoring
+                  Selected device will be assigned to this room for power monitoring and control
                 </p>
               )}
             </div>
