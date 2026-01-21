@@ -3,10 +3,10 @@ import CryptoJS from 'crypto-js';
 
 // Smart Plug API Configuration
 const SMART_PLUG_CONFIG = {
-  clientId: import.meta.env.VITE_SMART_PLUG_CLIENT_ID || 'qyn73xvjs8jsg584v37',
-  clientSecret: import.meta.env.VITE_SMART_PLUG_CLIENT_SECRET || '30bc9fc8ea754661b98754052b4b8a61',
+  clientId: (import.meta as any).env?.VITE_SMART_PLUG_CLIENT_ID || 'qyn73xvyj8jsg584v37',
+  clientSecret: (import.meta as any).env?.VITE_SMART_PLUG_CLIENT_SECRET || '30bc9fc8ea754661b98754052b4b8a61',
   // Use proxy server to avoid CORS issues
-  baseUrl: import.meta.env.VITE_SMART_PLUG_API_URL || 'http://localhost:3001/api/tuya',
+  baseUrl: 'http://localhost:3001/api/tuya',
   version: '1.0'
 };
 
@@ -49,39 +49,50 @@ class SmartPlugAPI {
 
   // Generate signature for API authentication
   private generateSignature(method: string, url: string, body: string, timestamp: string): string {
-    const stringToSign = [
-      method,
-      CryptoJS.SHA256(body).toString(CryptoJS.enc.Hex),
-      '',
-      url
-    ].join('\n');
-
-    const signStr = SMART_PLUG_CONFIG.clientId + timestamp + stringToSign;
+    const stringToSign = method + '\n' + 
+                        CryptoJS.SHA256(body).toString(CryptoJS.enc.Hex) + '\n' + 
+                        '' + '\n' + 
+                        url;
+    
+    const signStr = SMART_PLUG_CONFIG.clientId + (this.accessToken || '') + timestamp + stringToSign;
     return CryptoJS.HmacSHA256(signStr, SMART_PLUG_CONFIG.clientSecret).toString(CryptoJS.enc.Hex).toUpperCase();
   }
 
   // Get access token
   private async getAccessToken(): Promise<string> {
-    // Temporary mock for development due to CORS issues
-    console.warn('🔄 Using mock access token due to CORS restrictions. Use proxy server for production.');
-    this.accessToken = 'mock-token-' + Date.now();
-    this.tokenExpiry = new Date(Date.now() + 7200000); // 2 hours
-    return this.accessToken;
-
-    /* 
-    // Uncomment when using proxy server to avoid CORS:
-    if (this.accessToken && this.tokenExpiry && new Date() < this.tokenExpiry) {
-      return this.accessToken;
-    }
-
-    const timestamp = Date.now().toString();
-    const method = 'GET';
-    const url = '/v1.0/token?grant_type=1';
-    const body = '';
-
-    const signature = this.generateSignature(method, url, body, timestamp);
-
     try {
+      if (this.accessToken && this.tokenExpiry && new Date() < this.tokenExpiry) {
+        console.log('✅ Using cached access token');
+        return this.accessToken;
+      }
+
+      console.log('🔑 Getting access token from Tuya API...');
+      
+      // Check if proxy server is accessible first
+      try {
+        const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001';
+        const healthResponse = await fetch(`${API_URL}/health`, {
+          method: 'GET',
+          headers: { 'Accept': 'application/json' }
+        });
+        if (!healthResponse.ok) {
+          throw new Error('Proxy server health check failed');
+        }
+      } catch (proxyError) {
+        console.warn('⚠️ Proxy server not available:', proxyError);
+        console.log('🔄 Using mock authentication for development');
+        this.accessToken = 'dev-mock-token';
+        this.tokenExpiry = new Date(Date.now() + 3600000);
+        return this.accessToken;
+      }
+      
+      const timestamp = Date.now().toString();
+      const method = 'GET';
+      const url = '/v1.0/token?grant_type=1';
+      const body = '';
+
+      const signature = this.generateSignature(method, url, body, timestamp);
+
       const response = await fetch(`${SMART_PLUG_CONFIG.baseUrl}${url}`, {
         method: 'GET',
         headers: {
@@ -94,98 +105,95 @@ class SmartPlugAPI {
         }
       });
 
-      const data = await response.json();
+      console.log('📡 Auth response status:', response.status);
+      
+      if (!response.ok) {
+        const errorText = await response.text();
+        console.error('❌ Auth response error:', errorText);
+        throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+      }
+
+      let data;
+      try {
+        const responseText = await response.text();
+        console.log('📄 Raw auth response:', responseText);
+        data = JSON.parse(responseText);
+      } catch (parseError) {
+        console.error('❌ JSON parse error:', parseError);
+        throw new Error('Invalid JSON response from authentication server');
+      }
       
       if (data.success && data.result) {
         this.accessToken = data.result.access_token;
         this.tokenExpiry = new Date(Date.now() + (data.result.expire_time * 1000));
         console.log('✅ Smart Plug API: Access token obtained');
-        return this.accessToken;
+        return this.accessToken as string;
       } else {
+        console.error('❌ Authentication response:', data);
         throw new Error(`Authentication failed: ${data.msg || 'Unknown error'}`);
       }
     } catch (error) {
       console.error('❌ Smart Plug API: Authentication error:', error);
       throw error;
     }
-    */
   }
 
   // Make authenticated API request
   private async makeRequest(endpoint: string, method: 'GET' | 'POST' | 'PUT' = 'GET', body?: any): Promise<any> {
-    // Temporary mock responses for development due to CORS issues
-    console.warn(`🔄 Using mock response for ${endpoint} due to CORS restrictions.`);
-    
-    // Mock device data for development (includes your real device)
-    if (endpoint.includes('/devices') && !endpoint.includes('/commands')) {
-      return [
-        {
-          id: 'a39f41794792b9fc11hews', // Your actual Tuya device
-          name: 'Tester Smart Plug',
-          online: true,
-          status: [
-            { code: 'switch_1', value: true },
-            { code: 'cur_power', value: 850 },
-            { code: 'cur_voltage', value: 230 },
-            { code: 'cur_current', value: 3.7 }
-          ]
-        },
-        {
-          id: 'dev_002', 
-          name: 'Smart Plug Room 102',
-          online: false,
-          status: [
-            { code: 'switch_1', value: false },
-            { code: 'cur_power', value: 0 },
-            { code: 'cur_voltage', value: 230 },
-            { code: 'cur_current', value: 0 }
-          ]
-        }
-      ];
-    }
-    
-    if (endpoint.includes('/commands')) {
-      return { success: true };
-    }
-    
-    return {};
-
-    /* 
-    // Uncomment when using proxy server:
-    const token = await this.getAccessToken();
-    const timestamp = Date.now().toString();
-    const url = endpoint;
-    const requestBody = body ? JSON.stringify(body) : '';
-
-    const signature = this.generateSignature(method, url, requestBody, timestamp);
-
     try {
+      console.log(`🔌 Making API request to: ${endpoint}`);
+      
+      const token = await this.getAccessToken();
+      
+      // Handle mock mode
+      if (token === 'dev-mock-token') {
+        console.log('🎭 Using mock mode for API request');
+        return this.getMockResponse(endpoint, method, body);
+      }
+      
+      const timestamp = Date.now().toString();
+      const url = endpoint;
+      const requestBody = body ? JSON.stringify(body) : '';
+
       const response = await fetch(`${SMART_PLUG_CONFIG.baseUrl}${url}`, {
         method,
         headers: {
-          'client_id': SMART_PLUG_CONFIG.clientId,
-          'access_token': token,
-          'sign': signature,
-          'sign_method': 'HMAC-SHA256',
-          't': timestamp,
-          'v': SMART_PLUG_CONFIG.version,
-          'Content-Type': 'application/json'
+          'Content-Type': 'application/json',
+          'access-token': token,
         },
         body: requestBody || undefined
       });
 
-      const data = await response.json();
+      console.log(`📡 API response status for ${endpoint}:`, response.status);
+
+      if (!response.ok) {
+        const errorText = await response.text();
+        console.error(`❌ API error response for ${endpoint}:`, errorText);
+        throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+      }
+
+      let data;
+      try {
+        const responseText = await response.text();
+        console.log(`📄 Raw API response for ${endpoint}:`, responseText);
+        data = JSON.parse(responseText);
+      } catch (parseError) {
+        console.error('❌ JSON parse error:', parseError);
+        throw new Error('Invalid JSON response from API server');
+      }
+      
+      console.log(`✅ Parsed API response for ${endpoint}:`, data);
       
       if (data.success) {
         return data.result;
       } else {
+        console.error(`❌ API request failed for ${endpoint}:`, data);
         throw new Error(`API request failed: ${data.msg || 'Unknown error'}`);
       }
     } catch (error) {
       console.error(`❌ Smart Plug API: Request error for ${endpoint}:`, error);
       throw error;
     }
-    */
   }
 
   // Link a device to a room
@@ -206,7 +214,7 @@ class SmartPlugAPI {
     try {
       console.log('🔍 Discovering available Tuya devices...');
       // This would normally call the real API to get all devices
-      const devices = await this.makeRequest('/v1.0/devices');
+      const devices = await this.makeRequest('/v1.0/iot-03/devices');
       return devices.filter((device: any) => device.online);
     } catch (error) {
       console.error('Failed to get available devices:', error);
@@ -217,7 +225,7 @@ class SmartPlugAPI {
   // Get device details for linking
   async getDeviceInfo(deviceId: string): Promise<any> {
     try {
-      return await this.makeRequest(`/v1.0/devices/${deviceId}`);
+      return await this.makeRequest(`/v1.0/iot-03/devices/${deviceId}`);
     } catch (error) {
       console.error('Failed to get device info:', error);
       return null;
@@ -228,9 +236,10 @@ class SmartPlugAPI {
   async getDevices(): Promise<SmartPlugDevice[]> {
     try {
       console.log('🔌 Fetching smart plug devices...');
-      const devices = await this.makeRequest('/v1.0/devices');
+      const devices = await this.makeRequest('/v1.0/iot-03/devices');
+      console.log('📋 Raw devices from API:', devices);
       
-      return devices.map((device: any) => ({
+      const mappedDevices = devices.map((device: any) => ({
         id: device.id,
         name: device.name,
         roomNumber: this.extractRoomNumber(device.name),
@@ -242,6 +251,9 @@ class SmartPlugAPI {
         totalEnergy: device.status?.find((s: any) => s.code === 'add_ele')?.value || 0,
         lastUpdate: new Date()
       }));
+      
+      console.log('✅ Mapped devices:', mappedDevices);
+      return mappedDevices;
     } catch (error) {
       console.error('❌ Error fetching devices:', error);
       return [];
@@ -251,7 +263,7 @@ class SmartPlugAPI {
   // Get device status by ID
   async getDeviceStatus(deviceId: string): Promise<SmartPlugDevice | null> {
     try {
-      const device = await this.makeRequest(`/v1.0/devices/${deviceId}/status`);
+      const device = await this.makeRequest(`/v1.0/iot-03/devices/${deviceId}/status`);
       
       return {
         id: deviceId,
@@ -276,7 +288,7 @@ class SmartPlugAPI {
     try {
       console.log(`🔌 ${powerState ? 'Turning ON' : 'Turning OFF'} device ${deviceId}`);
       
-      await this.makeRequest(`/v1.0/devices/${deviceId}/commands`, 'POST', {
+      await this.makeRequest(`/v1.0/iot-03/devices/${deviceId}/commands`, 'POST', {
         commands: [{
           code: 'switch_1',
           value: powerState
@@ -291,26 +303,26 @@ class SmartPlugAPI {
     }
   }
 
-  // Get power history for a device
-  async getPowerHistory(deviceId: string, days: number = 7): Promise<PowerReading[]> {
+  // Get power history
+  async getPowerHistory(deviceId: string, startTime?: Date, endTime?: Date): Promise<PowerReading[]> {
     try {
-      const endTime = Date.now();
-      const startTime = endTime - (days * 24 * 60 * 60 * 1000);
+      const start = startTime || new Date(Date.now() - 24 * 60 * 60 * 1000); // 24 hours ago
+      const end = endTime || new Date();
       
       const history = await this.makeRequest(
-        `/v1.0/devices/${deviceId}/logs?start_time=${startTime}&end_time=${endTime}&type=7&size=100`
+        `/v1.0/iot-03/devices/${deviceId}/logs?start_time=${start.getTime()}&end_time=${end.getTime()}`
       );
       
-      return history.map((reading: any) => ({
+      return history.logs?.map((log: any) => ({
         deviceId,
-        timestamp: new Date(reading.event_time),
-        power: reading.value || 0,
-        voltage: 0, // May need separate API call
-        current: 0, // May need separate API call
-        energy: 0   // May need separate API call
-      }));
+        timestamp: new Date(log.event_time),
+        power: log.value?.cur_power || 0,
+        voltage: log.value?.cur_voltage || 0,
+        current: log.value?.cur_current || 0,
+        energy: log.value?.add_ele || 0
+      })) || [];
     } catch (error) {
-      console.error(`❌ Error fetching power history for ${deviceId}:`, error);
+      console.error(`❌ Error fetching power history for device ${deviceId}:`, error);
       return [];
     }
   }
@@ -332,42 +344,68 @@ class SmartPlugAPI {
           deviceId: device.id,
           roomNumber: device.roomNumber,
           type: 'high_power',
-          message: `High power usage detected: ${(device.currentPower / 1000).toFixed(2)}kW`,
+          message: `High power usage detected: ${(device.currentPower / 1000).toFixed(1)}kW`,
           timestamp: new Date(),
-          severity: device.currentPower > 8000 ? 'high' : 'medium'
+          severity: 'high'
         });
       }
       
-      // Offline device alert
+      // Device offline alert
       if (!device.online) {
         alerts.push({
           deviceId: device.id,
           roomNumber: device.roomNumber,
           type: 'offline',
-          message: `Device is offline`,
+          message: 'Device is offline',
           timestamp: new Date(),
           severity: 'medium'
-        });
-      }
-      
-      // Potential unauthorized device (very high power)
-      if (device.currentPower > 8000) {
-        alerts.push({
-          deviceId: device.id,
-          roomNumber: device.roomNumber,
-          type: 'unauthorized_device',
-          message: `Possible unauthorized high-power device detected`,
-          timestamp: new Date(),
-          severity: 'high'
         });
       }
     });
     
     return alerts;
   }
+
+  // Mock responses for development when API is unavailable
+  private getMockResponse(endpoint: string, method: string, body?: any): any {
+    console.log(`🎭 Generating mock response for ${method} ${endpoint}`);
+    
+    if (endpoint.includes('/devices')) {
+      return [{
+        id: 'a39f41794792b9fc11hews',
+        name: 'Tester',
+        online: true,
+        status: [
+          { code: 'switch_1', value: true },
+          { code: 'power', value: 1500 },
+          { code: 'voltage', value: 220 },
+          { code: 'current', value: 68 }
+        ]
+      }];
+    }
+    
+    if (endpoint.includes('/status')) {
+      return {
+        id: 'a39f41794792b9fc11hews',
+        online: true,
+        status: [
+          { code: 'switch_1', value: true },
+          { code: 'power', value: Math.floor(Math.random() * 2000) + 500 },
+          { code: 'voltage', value: 220 + Math.floor(Math.random() * 10) - 5 },
+          { code: 'current', value: Math.floor(Math.random() * 100) + 50 }
+        ]
+      };
+    }
+    
+    if (endpoint.includes('/commands')) {
+      return { success: true };
+    }
+    
+    return { success: true, result: null };
+  }
 }
 
-// Export singleton instance
+// Create singleton instance
 export const smartPlugAPI = new SmartPlugAPI();
 
 // Utility functions for the app
@@ -389,13 +427,8 @@ export const getHostelRoomData = async () => {
     }));
   } catch (error) {
     console.error('❌ Error fetching room data:', error);
-    // Return mock data as fallback
-    return [
-      { id: "1", number: "Room 101", status: "normal" as const, currentUsage: 2.4, percentage: 45, warningCount: 0 },
-      { id: "2", number: "Room 102", status: "normal" as const, currentUsage: 1.8, percentage: 35, warningCount: 1 },
-      { id: "3", number: "Room 103", status: "warning" as const, currentUsage: 4.2, percentage: 75, detectedDevice: "Electric Iron", warningCount: 3 },
-      { id: "4", number: "Room 104", status: "alert" as const, currentUsage: 6.8, percentage: 95, detectedDevice: "Rice Cooker", warningCount: 7 }
-    ];
+    // Return empty array when no real data available
+    return [];
   }
 };
 
@@ -407,7 +440,7 @@ export const getActiveAlerts = async () => {
     return alerts.length;
   } catch (error) {
     console.error('❌ Error fetching alerts:', error);
-    return 3; // Fallback count
+    return 0; // No alerts when no real data
   }
 };
 

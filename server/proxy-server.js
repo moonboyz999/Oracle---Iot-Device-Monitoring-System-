@@ -7,18 +7,18 @@ const crypto = require('crypto');
 const app = express();
 const PORT = 3001;
 
-// Enable CORS for localhost:3000
+// Enable CORS for all localhost origins
 app.use(cors({
-  origin: 'http://localhost:3000'
+  origin: ['http://localhost:3000', 'http://localhost:3001', 'http://localhost:3002']
 }));
 
 app.use(express.json());
 
 // Tuya API Configuration
 const TUYA_CONFIG = {
-  clientId: 'qyn73xvjs8jsg584v37',
+  clientId: 'qyn73xvyj8jsg584v37',
   clientSecret: '30bc9fc8ea754661b98754052b4b8a61',
-  baseUrl: 'https://openapi.tuyaus.com'
+  baseUrl: 'https://openapi.tuyaeu.com' // Singapore uses EU endpoint
 };
 
 // Generate signature for Tuya API
@@ -35,8 +35,13 @@ function generateSignature(method, url, body, timestamp, accessToken = '') {
 // Proxy endpoint for Tuya API
 app.all('/api/tuya/*', async (req, res) => {
   try {
+    console.log(`🔌 Proxy request: ${req.method} ${req.path}`);
+    console.log(`📝 Headers:`, req.headers);
+    
     const tuyaPath = req.path.replace('/api/tuya', '');
     const tuyaUrl = TUYA_CONFIG.baseUrl + tuyaPath + (req.url.includes('?') ? req.url.substring(req.url.indexOf('?')) : '');
+    
+    console.log(`🌐 Tuya URL: ${tuyaUrl}`);
     
     const timestamp = Date.now().toString();
     const body = JSON.stringify(req.body || {});
@@ -62,11 +67,12 @@ app.all('/api/tuya/*', async (req, res) => {
     });
     
     const data = await response.json();
+    console.log(`✅ Tuya API response:`, data);
     res.json(data);
     
   } catch (error) {
-    console.error('Proxy error:', error);
-    res.status(500).json({ error: 'Proxy server error' });
+    console.error('❌ Proxy error:', error);
+    res.status(500).json({ error: 'Proxy server error', details: error.message });
   }
 });
 

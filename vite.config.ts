@@ -53,9 +53,21 @@
     build: {
       target: 'esnext',
       outDir: 'build',
+      rollupOptions: {
+        output: {
+          // Ensure service worker and manifest are copied
+          assetFileNames: (assetInfo) => {
+            if (assetInfo.name === 'manifest.json') {
+              return 'manifest.json';
+            }
+            return 'assets/[name]-[hash][extname]';
+          }
+        }
+      }
     },
     server: {
       port: 3000,
       open: true,
     },
+    publicDir: 'public', // Ensure public folder is served
   });

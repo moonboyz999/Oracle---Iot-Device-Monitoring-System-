@@ -4,30 +4,91 @@ import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import { Label } from "./ui/label";
 import { Avatar, AvatarFallback } from "./ui/avatar";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useApp } from "../lib/AppContext";
 import { toast } from "sonner";
+import { auth, db, updateUserAccount } from "../lib/firebase";
+import { doc, getDoc, updateDoc } from "firebase/firestore";
+import { updateProfile } from "firebase/auth";
 
 interface EditProfileScreenProps {
   onBack: () => void;
 }
 
 export function EditProfileScreen({ onBack }: EditProfileScreenProps) {
-  const { t, isDarkMode } = useApp();
-  const [fullName, setFullName] = useState("John Doe");
-  const [email, setEmail] = useState("john.doe@hostel.edu");
-  const [phoneNumber, setPhoneNumber] = useState("+60123456789");
+  const { t, isDarkMode, userEmail } = useApp();
+  const [fullName, setFullName] = useState("");
+  const [email, setEmail] = useState("");
+  const [phoneNumber, setPhoneNumber] = useState("");
   const [hostelName, setHostelName] = useState("Oracle Student Residence");
-  const [position, setPosition] = useState("Hostel Warden");
+  const [position, setPosition] = useState("");
   const [isSaving, setIsSaving] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
 
-  const handleSave = () => {
+  // Load user data from Firebase
+  useEffect(() => {
+    const loadUserData = async () => {
+      try {
+        const user = auth.currentUser;
+        if (!user) {
+          console.warn('No authenticated user found');
+          return;
+        }
+
+        // Get user document from Firestore
+        const userDoc = await getDoc(doc(db, 'users', user.uid));
+        if (userDoc.exists()) {
+          const userData = userDoc.data();
+          setFullName(userData.displayName || userData.name || '');
+          setEmail(user.email || '');
+          setPhoneNumber(userData.phoneNumber || '');
+          setPosition(userData.role || 'User');
+          console.log('✅ User data loaded from Firebase');
+        } else {
+          // Fallback to auth data
+          setEmail(user.email || '');
+          setFullName(user.displayName || '');
+          console.log('⚠️ User document not found, using auth data');
+        }
+      } catch (error) {
+        console.error('❌ Error loading user data:', error);
+        toast.error('Failed to load user data');
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    loadUserData();
+  }, []);
+
+  const handleSave = async () => {
     setIsSaving(true);
-    // Simulate API call
-    setTimeout(() => {
-      setIsSaving(false);
+    try {
+      const user = auth.currentUser;
+      if (!user) {
+        throw new Error('No authenticated user found');
+      }
+
+      // Update user document in Firestore
+      await updateDoc(doc(db, 'users', user.uid), {
+        displayName: fullName,
+        name: fullName,
+        phoneNumber: phoneNumber,
+        role: position,
+        updatedAt: new Date()
+      });
+
+      // Also update Firebase Auth profile so header shows the new name
+      await updateProfile(user, { displayName: fullName });
+
+      console.log('✅ User profile updated in Firebase');
       toast.success(t('profileUpdated'));
-    }, 1000);
+    } catch (error) {
+      console.error('❌ Error updating profile:', error);
+      toast.error('Failed to update profile');
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   return (
@@ -52,7 +113,7 @@ export function EditProfileScreen({ onBack }: EditProfileScreenProps) {
           <div className="relative">
             <Avatar className="w-24 h-24 bg-white/20 border-4 border-white/30">
               <AvatarFallback className="bg-white/20 text-white text-2xl">
-                JD
+                {fullName ? fullName.split(' ').map(n => n[0]).join('').toUpperCase() : 'U'}
               </AvatarFallback>
             </Avatar>
             <button className="absolute bottom-0 right-0 p-2 bg-[#B2DFB8] rounded-full hover:bg-[#9ECFA4] transition-colors">
@@ -62,9 +123,14 @@ export function EditProfileScreen({ onBack }: EditProfileScreenProps) {
         </div>
       </div>
 
-      <div className="px-6 py-6 space-y-6">
-        {/* Personal Information */}
-        <div>
+      {isLoading ? (
+        <div className="flex justify-center items-center py-12">
+          <div className="w-8 h-8 border-2 border-[#08796B]/30 border-t-[#08796B] rounded-full animate-spin" />
+        </div>
+      ) : (
+        <div className="px-6 py-6 space-y-6">
+          {/* Personal Information */}
+          <div>
           <h3 className={`mb-3 ${isDarkMode ? 'text-white' : 'text-[#263238]'}`}>
             {t('accountSettings')}
           </h3>
@@ -218,8 +284,9 @@ export function EditProfileScreen({ onBack }: EditProfileScreenProps) {
               </div>
             )}
           </Button>
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }

@@ -13,14 +13,7 @@ import {
   UserCheck
 } from 'lucide-react';
 import { useApp } from '../../lib/AppContext';
-
-interface HostelBlock {
-  id: string;
-  name: string;
-  rooms: number;
-  warden: string;
-  status: 'active' | 'inactive';
-}
+import { HostelBlock } from '../../lib/firebase';
 
 interface AdminBlocksManagementProps {
   blocks: HostelBlock[];

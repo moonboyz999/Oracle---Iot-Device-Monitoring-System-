@@ -1,10 +1,13 @@
-import { ArrowLeft, AlertTriangle, CheckCircle, Clock } from "lucide-react";
+import { ArrowLeft, AlertTriangle, CheckCircle, Clock, Zap } from "lucide-react";
 import { Card } from "./ui/card";
 import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useApp } from "../lib/AppContext";
+import { firebaseDeviceAPI, MaintenanceReport, PowerAlert } from "../lib/firebaseDeviceAPI";
+import { smartPlugService } from "../lib/tuya/smart-plug-service";
+import { Timestamp } from "firebase/firestore";
 
 interface AlertsScreenProps {
   onBack: () => void;
@@ -18,80 +21,241 @@ interface Alert {
   timestamp: string;
   status: "active" | "resolved";
   severity: "high" | "medium";
+  alertType?: "power" | "maintenance" | "fault";
+  powerLevel?: number;
+  detectedDevice?: string;
 }
 
-const initialAlerts: Alert[] = [
-  {
-    id: "1",
-    roomNumber: "Room 104",
-    issue: "High load detected - Possible unauthorized appliance",
-    timestamp: "2025-10-16 20:15",
-    status: "active",
-    severity: "high"
-  },
-  {
-    id: "2",
-    roomNumber: "Room 107",
-    issue: "Moderate load increase detected",
-    timestamp: "2025-10-16 19:30",
-    status: "active",
-    severity: "medium"
-  },
-  {
-    id: "3",
-    roomNumber: "Room 103",
-    issue: "Unusual power spike detected",
-    timestamp: "2025-10-16 18:45",
-    status: "active",
-    severity: "medium"
-  },
-  {
-    id: "4",
-    roomNumber: "Room 102",
-    issue: "High load detected during restricted hours",
-    timestamp: "2025-10-16 15:20",
-    status: "resolved",
-    severity: "high"
-  },
-  {
-    id: "5",
-    roomNumber: "Room 108",
-    issue: "Power consumption exceeded threshold",
-    timestamp: "2025-10-16 12:10",
-    status: "resolved",
-    severity: "medium"
-  },
-];
+// Empty initial alerts - ready for real Firebase data integration
+const initialAlerts: Alert[] = [];
 
 export function AlertsScreen({ onBack, onRoomClick }: AlertsScreenProps) {
-  const { t, isDarkMode } = useApp();
+  const { t, isDarkMode, criticalOnly } = useApp();
   const [alerts, setAlerts] = useState<Alert[]>(initialAlerts);
   const [filter, setFilter] = useState<"all" | "active" | "resolved">("all");
+  const [isLoading, setIsLoading] = useState(true);
 
+  // Test function to create a sample spike alert
+  const createTestSpikeAlert = async () => {
+    try {
+      console.log('🧪 Creating test spike alert...');
+      await firebaseDeviceAPI.createPowerAlert({
+        deviceId: 'eb5818581c3005c3c25gov',
+        roomId: '12',
+        roomNumber: 'A12',
+        alertType: 'anomaly',
+        powerLevel: 1800,
+        threshold: 300,
+        detectedDevice: 'Test Hair Dryer',
+        timestamp: Timestamp.now(),
+        status: 'active'
+      });
+      console.log('✅ Test spike alert created!');
+      // Reload alerts
+      loadAlerts();
+    } catch (error) {
+      console.error('❌ Error creating test alert:', error);
+    }
+  };
+
+  // Load maintenance reports and convert to alerts
+  useEffect(() => {
+    loadAlerts();
+    
+    // Refresh alerts every 5 seconds
+    const interval = setInterval(loadAlerts, 5000);
+    return () => clearInterval(interval);
+  }, []);
+
+  const loadAlerts = async () => {
+    try {
+      setIsLoading(true);
+      console.log('🔔 Loading all alerts...');
+        
+        // 1. Load Power Alerts from Firebase
+        const powerAlerts = await firebaseDeviceAPI.getPowerAlerts({
+          limit: 50
+        });
+        
+        console.log('⚡ Loaded power alerts:', powerAlerts.length);
+        console.log('⚡ Power alerts data:', powerAlerts);
+        
+        const convertedPowerAlerts: Alert[] = powerAlerts.map(alert => {
+          // Format issue description based on alert type
+          let issueDescription = '';
+          if (alert.alertType === 'anomaly') {
+            // Power spike
+            const increase = alert.powerLevel - alert.threshold;
+            issueDescription = `⚡ POWER SPIKE: ${alert.powerLevel.toFixed(0)}W (+${increase.toFixed(0)}W spike detected)`;
+          } else if (alert.alertType === 'overload') {
+            issueDescription = `OVERLOAD: ${alert.powerLevel.toFixed(0)}W (Limit: ${alert.threshold}W)`;
+          } else if (alert.alertType === 'sustained_high_usage') {
+            issueDescription = `Sustained high usage: ${alert.powerLevel.toFixed(0)}W`;
+          } else {
+            issueDescription = `${alert.detectedDevice ? alert.detectedDevice + ' - ' : ''}${alert.powerLevel.toFixed(0)}W (Threshold: ${alert.threshold}W)`;
+          }
+          
+          return {
+            id: alert.id,
+            roomNumber: alert.roomNumber,
+            issue: issueDescription,
+            timestamp: alert.timestamp?.toDate ? alert.timestamp.toDate().toLocaleString() : new Date().toLocaleString(),
+            status: alert.status === 'active' ? 'active' as const : 'resolved' as const,
+            severity: alert.alertType === 'overload' || alert.alertType === 'anomaly' ? 'high' as const : 'medium' as const,
+            alertType: 'power' as const,
+            powerLevel: alert.powerLevel,
+            detectedDevice: alert.detectedDevice
+          };
+        });
+        
+        // 2. Get maintenance reports that are pending or in-progress
+        const reports = await firebaseDeviceAPI.getMaintenanceReports({
+          limit: 50
+        });
+        
+        console.log('🔧 Loaded maintenance reports:', reports.length);
+        
+        // Convert maintenance reports to alerts
+        const maintenanceAlerts: Alert[] = reports
+          .filter(report => report.status === 'pending' || report.status === 'in-progress')
+          .map(report => ({
+            id: report.id,
+            roomNumber: report.roomNumber,
+            issue: `${report.issueType.replace(/_/g, ' ').toUpperCase()}: ${report.description}`,
+            timestamp: report.reportedAt.toDate().toLocaleString(),
+            status: 'active' as const,
+            severity: report.priority === 'high' ? 'high' as const : 'medium' as const,
+            alertType: 'maintenance' as const
+          }));
+        
+        // 3. Load Tuya device fault warnings
+        const tuyaAlerts: Alert[] = [];
+        try {
+          console.log('🔌 Checking Tuya devices for faults...');
+          
+          // Check Room A12's Tuya device
+          const API_URL = 'http://localhost:3001';
+          const response = await fetch(`${API_URL}/api/tuya/v1.0/devices/eb5818581c3005c3c25gov/status`);
+          
+          if (response.ok) {
+            const data = await response.json();
+            if (data.success && data.result) {
+              const statusMap: { [key: string]: any } = {};
+              data.result.forEach((s: any) => {
+                statusMap[s.code] = s;
+              });
+              
+              // Check for fault codes
+              const rawFault = statusMap['fault']?.value
+                ?? statusMap['alarms']?.value
+                ?? statusMap['alarm']?.value
+                ?? [];
+              
+              const faultCodes: string[] = Array.isArray(rawFault)
+                ? rawFault.map(String)
+                : typeof rawFault === 'string'
+                  ? rawFault.split(',').map(f => f.trim()).filter(Boolean)
+                  : rawFault ? [String(rawFault)] : [];
+              
+              if (faultCodes.length > 0) {
+                faultCodes.forEach((code, index) => {
+                  tuyaAlerts.push({
+                    id: `tuya_fault_${Date.now()}_${index}`,
+                    roomNumber: 'A12',
+                    issue: `DEVICE FAULT: Fault code ${code} detected on smart plug`,
+                    timestamp: new Date().toLocaleString(),
+                    status: 'active' as const,
+                    severity: 'high' as const,
+                    alertType: 'fault' as const
+                  });
+                });
+                console.log('⚠️ Found Tuya device faults:', faultCodes);
+              } else {
+                console.log('✅ No Tuya device faults detected');
+              }
+            }
+          }
+        } catch (tuyaError) {
+          // Silently handle Tuya fetch errors - proxy server may not be running
+        }
+        
+        // Combine all alerts (power alerts first, then maintenance, then faults)
+        const allAlerts = [...convertedPowerAlerts, ...maintenanceAlerts, ...tuyaAlerts];
+        setAlerts(allAlerts);
+        console.log('✅ Total alerts loaded:', allAlerts.length);
+      } catch (error) {
+        console.error('❌ Error loading alerts:', error);
+        setAlerts([]);
+      } finally {
+        setIsLoading(false);
+      }
+  };
+
+  // Filter alerts based on user preferences
   const filteredAlerts = alerts.filter(alert => {
-    if (filter === "all") return true;
-    return alert.status === filter;
+    // Apply status filter (all/active/resolved)
+    if (filter !== "all" && alert.status !== filter) {
+      return false;
+    }
+    
+    // Apply critical only filter
+    if (criticalOnly && alert.severity !== "high") {
+      return false;
+    }
+    
+    return true;
   });
 
   const activeCount = alerts.filter(a => a.status === "active").length;
   const resolvedCount = alerts.filter(a => a.status === "resolved").length;
 
-  const handleResolve = (alertId: string) => {
-    setAlerts(alerts.map(alert => 
-      alert.id === alertId ? { ...alert, status: "resolved" as const } : alert
-    ));
+  const handleResolve = async (alertId: string, alertType?: string) => {
+    try {
+      // Handle different alert types
+      if (alertType === 'power') {
+        // Update power alert status in Firebase
+        const user = await useApp.getState?.(); // Get current user if available
+        await firebaseDeviceAPI.updatePowerAlertStatus(alertId, 'acknowledged', user?.email);
+        console.log('✅ Power alert acknowledged:', alertId);
+      } else if (alertType === 'maintenance' && !alertId.startsWith('tuya_')) {
+        // Update maintenance report status in Firebase
+        await firebaseDeviceAPI.updateMaintenanceReportStatus(alertId, 'completed');
+        console.log('✅ Maintenance report marked as completed:', alertId);
+      }
+      
+      // Update local state
+      setAlerts(alerts.map(alert => 
+        alert.id === alertId ? { ...alert, status: "resolved" as const } : alert
+      ));
+    } catch (error) {
+      console.error('❌ Error resolving alert:', error);
+      // Still update UI even if Firebase update fails
+      setAlerts(alerts.map(alert => 
+        alert.id === alertId ? { ...alert, status: "resolved" as const } : alert
+      ));
+    }
   };
 
-  // Convert room number to room ID (e.g., "Room 104" -> "4")
-  const getRoomIdFromNumber = (roomNumber: string): string => {
+  // Convert room number to room ID - now handles both "A12" and "Room 104" formats
+  const getRoomIdFromNumber = async (roomNumber: string): Promise<string> => {
+    // For rooms with block prefix like "A12", look up by room number
+    try {
+      const rooms = await firebaseDeviceAPI.getRooms();
+      const room = rooms.find(r => r.number === roomNumber || r.number === `Room ${roomNumber}`);
+      if (room) return room.id;
+    } catch (error) {
+      console.error('Error finding room:', error);
+    }
+    
+    // Fallback: extract number and calculate ID
     const match = roomNumber.match(/\d+/);
     if (!match) return "1";
     const roomNum = parseInt(match[0]);
     return String(roomNum - 100);
   };
 
-  const handleAlertClick = (alert: Alert) => {
-    const roomId = getRoomIdFromNumber(alert.roomNumber);
+  const handleAlertClick = async (alert: Alert) => {
+    const roomId = await getRoomIdFromNumber(alert.roomNumber);
     onRoomClick(roomId);
   };
 
@@ -110,6 +274,12 @@ export function AlertsScreen({ onBack, onRoomClick }: AlertsScreenProps) {
             <h1 className="text-2xl">{t('alertsNotifications')}</h1>
             <p className="text-white/80 text-sm">{t('monitorSystemAlerts')}</p>
           </div>
+          <button 
+            onClick={createTestSpikeAlert}
+            className="px-3 py-1 text-xs bg-white/20 hover:bg-white/30 rounded-lg transition-colors"
+          >
+            Test Alert
+          </button>
         </div>
 
         {/* Alert Summary */}
@@ -152,6 +322,18 @@ export function AlertsScreen({ onBack, onRoomClick }: AlertsScreenProps) {
               <SelectItem value="resolved">{t('resolvedOnly')}</SelectItem>
             </SelectContent>
           </Select>
+          
+          {/* Critical Only Badge */}
+          {criticalOnly && (
+            <div className={`mt-3 flex items-center gap-2 px-3 py-2 rounded-lg ${
+              isDarkMode ? 'bg-[#E53935]/20 border border-[#E53935]/30' : 'bg-[#E53935]/10 border border-[#E53935]/20'
+            }`}>
+              <AlertTriangle className="w-4 h-4 text-[#E53935]" />
+              <span className={`text-sm ${isDarkMode ? 'text-white' : 'text-[#263238]'}`}>
+                Showing critical alerts only
+              </span>
+            </div>
+          )}
         </div>
 
         {/* Alerts List */}
@@ -171,7 +353,15 @@ export function AlertsScreen({ onBack, onRoomClick }: AlertsScreenProps) {
               }`}
             >
               <div className="flex items-start gap-3 mb-3">
-                {alert.status === "active" ? (
+                {alert.alertType === 'power' ? (
+                  <div className={`p-1.5 rounded-lg flex-shrink-0 mt-0.5 ${
+                    alert.severity === "high" ? "bg-[#E53935]/20" : "bg-[#FD0835]/20"
+                  }`}>
+                    <Zap className={`w-4 h-4 ${
+                      alert.severity === "high" ? "text-[#E53935]" : "text-[#FD0835]"
+                    }`} fill="currentColor" />
+                  </div>
+                ) : alert.status === "active" ? (
                   <AlertTriangle className={`w-5 h-5 flex-shrink-0 mt-0.5 ${
                     alert.severity === "high" ? "text-[#E53935]" : "text-[#FD0835]"
                   }`} />
@@ -180,7 +370,14 @@ export function AlertsScreen({ onBack, onRoomClick }: AlertsScreenProps) {
                 )}
                 <div className="flex-1">
                   <div className="flex items-start justify-between gap-2 mb-2">
-                    <h4 className={isDarkMode ? 'text-white' : 'text-[#263238]'}>{alert.roomNumber}</h4>
+                    <div>
+                      <h4 className={isDarkMode ? 'text-white' : 'text-[#263238]'}>{alert.roomNumber}</h4>
+                      {alert.detectedDevice && (
+                        <p className={`text-xs mt-0.5 ${isDarkMode ? 'text-gray-500' : 'text-[#90A4AE]'}`}>
+                          {alert.detectedDevice}
+                        </p>
+                      )}
+                    </div>
                     <Badge 
                       className={`${
                         alert.status === "active"
@@ -205,11 +402,11 @@ export function AlertsScreen({ onBack, onRoomClick }: AlertsScreenProps) {
                       variant="outline"
                       onClick={(e) => {
                         e.stopPropagation();
-                        handleResolve(alert.id);
+                        handleResolve(alert.id, alert.alertType);
                       }}
                       className="border-[#08796B] text-[#08796B] hover:bg-[#B2DFB8]/30"
                     >
-                      {t('markAsResolved')}
+                      {alert.alertType === 'power' ? 'Acknowledge' : t('markAsResolved')}
                     </Button>
                   )}
                 </div>

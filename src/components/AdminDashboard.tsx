@@ -11,6 +11,7 @@ import { Label } from "./ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "./ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
 import { toast } from "sonner";
+import { firebaseDeviceAPI, MaintenanceReport } from "../lib/firebaseDeviceAPI";
 import { 
   LayoutDashboard, 
   Users, 
@@ -18,28 +19,36 @@ import {
   FileText, 
   Settings,
   X,
+  Eye,
+  EyeOff,
+  Phone,
+  Briefcase,
+  Lock,
+  Zap
 } from "lucide-react";
 import { 
   createUserAccount, 
   getAllUsers, 
   updateUserAccount, 
+  updateUserPassword,
   deleteUserAccount,
-  UserAccount as FirebaseUserAccount 
+  UserAccount,
+  createUserAccountWithUserId,
+  getUserByUserId,
+  getAllBlocks,
+  createBlock,
+  updateBlock,
+  deleteBlock,
+  initializeDefaultBlocks,
+  HostelBlock,
+  auth,
+  db
 } from "../lib/firebase";
+import { getAuth, updatePassword, createUserWithEmailAndPassword } from "firebase/auth";
+import { doc, updateDoc } from "firebase/firestore";
 
 // Types
 type TabType = 'dashboard' | 'users' | 'blocks' | 'logs' | 'settings';
-
-// Use Firebase UserAccount type
-type UserAccount = FirebaseUserAccount;
-
-interface HostelBlock {
-  id: string;
-  name: string;
-  rooms: number;
-  warden: string;
-  status: 'active' | 'inactive';
-}
 
 interface ActivityLog {
   id: string;
@@ -80,6 +89,7 @@ export function AdminDashboard({ onBack, onLogout }: AdminDashboardProps) {
   const [formEmail, setFormEmail] = useState('');
   const [formRole, setFormRole] = useState('');
   const [formPassword, setFormPassword] = useState('');
+  const [formAssignedRooms, setFormAssignedRooms] = useState<string[]>([]);
 
   // Edit User Modal State
   const [showEditUserModal, setShowEditUserModal] = useState(false);
@@ -87,6 +97,13 @@ export function AdminDashboard({ onBack, onLogout }: AdminDashboardProps) {
   const [editFormName, setEditFormName] = useState('');
   const [editFormEmail, setEditFormEmail] = useState('');
   const [editFormRole, setEditFormRole] = useState('');
+  const [editFormPhoneNumber, setEditFormPhoneNumber] = useState('');
+  const [editFormPosition, setEditFormPosition] = useState('');
+  const [editFormPassword, setEditFormPassword] = useState('');
+  const [editFormConfirmPassword, setEditFormConfirmPassword] = useState('');
+  const [showPasswordFields, setShowPasswordFields] = useState(false);
+  const [showEditPassword, setShowEditPassword] = useState(false);
+  const [showEditConfirmPassword, setShowEditConfirmPassword] = useState(false);
 
   // Edit Block Modal State
   const [showEditBlockModal, setShowEditBlockModal] = useState(false);
@@ -108,13 +125,20 @@ export function AdminDashboard({ onBack, onLogout }: AdminDashboardProps) {
 
   // Firebase Data State
   const [accounts, setAccounts] = useState<UserAccount[]>([]);
+  const [blocks, setBlocks] = useState<HostelBlock[]>([]);
+  const [maintenanceReports, setMaintenanceReports] = useState<MaintenanceReport[]>([]);
+  const [devices, setDevices] = useState<any[]>([]);
   const [isLoadingUsers, setIsLoadingUsers] = useState(true);
+  const [isLoadingBlocks, setIsLoadingBlocks] = useState(true);
+  const [isLoadingReports, setIsLoadingReports] = useState(true);
+  const [isLoadingDevices, setIsLoadingDevices] = useState(true);
   const [usersError, setUsersError] = useState<string | null>(null);
   const [isCreatingUser, setIsCreatingUser] = useState(false);
 
-  // Load users from Firebase on component mount
+  // Load users and blocks from Firebase on component mount
   useEffect(() => {
-    const loadUsers = async () => {
+    const loadData = async () => {
+      // Load users
       try {
         setIsLoadingUsers(true);
         setUsersError(null);
@@ -134,110 +158,150 @@ export function AdminDashboard({ onBack, onLogout }: AdminDashboardProps) {
       } catch (error) {
         console.error('❌ Error loading users:', error);
         setUsersError('Failed to load users. Please check your connection and try again.');
-        
-        // Fallback to demo data to prevent white screen
-        const fallbackUsers: UserAccount[] = [
-          {
-            id: 'demo-admin',
-            name: 'Demo Admin',
-            email: 'admin@hostel.edu',
-            role: 'admin',
-            status: 'active',
-            createdAt: new Date(),
-            updatedAt: new Date()
-          },
-          {
-            id: 'demo-warden',
-            name: 'Demo Warden',
-            email: 'warden@hostel.edu',
-            role: 'warden',
-            status: 'active',
-            createdAt: new Date(),
-            updatedAt: new Date()
-          }
-        ];
-        
-        console.log('📋 Using fallback demo users');
-        setAccounts(fallbackUsers);
+        // Show empty state on error - no fallback demo data
+        setAccounts([]);
       } finally {
         setIsLoadingUsers(false);
       }
+      
+      // Load blocks
+      try {
+        setIsLoadingBlocks(true);
+        console.log('🏢 Loading blocks from Firebase...');
+        
+        // Initialize default blocks if needed
+        await initializeDefaultBlocks();
+        
+        const blocks = await getAllBlocks();
+        console.log('✅ Loaded blocks:', blocks);
+        setBlocks(blocks);
+      } catch (error) {
+        console.error('❌ Error loading blocks:', error);
+        // Show empty state on error - no fallback demo data
+        setBlocks([]);
+      } finally {
+        setIsLoadingBlocks(false);
+      }
+
+      // Load maintenance reports
+      try {
+        setIsLoadingReports(true);
+        console.log('🔧 Loading maintenance reports from Firebase...');
+        const reports = await firebaseDeviceAPI.getMaintenanceReports();
+        console.log('✅ Loaded maintenance reports:', reports);
+        setMaintenanceReports(reports);
+      } catch (error) {
+        console.error('❌ Error loading maintenance reports:', error);
+        setMaintenanceReports([]);
+      } finally {
+        setIsLoadingReports(false);
+      }
+
+      // Load devices from Firebase
+      try {
+        setIsLoadingDevices(true);
+        console.log('🔌 Loading devices from Firebase...');
+        const allDevices = await firebaseDeviceAPI.getDevices();
+        console.log('✅ Loaded devices:', allDevices);
+        setDevices(allDevices);
+      } catch (error) {
+        console.error('❌ Error loading devices:', error);
+        setDevices([]);
+      } finally {
+        setIsLoadingDevices(false);
+      }
     };
 
-    loadUsers();
+    loadData();
   }, []);
 
-  const [blocks, setBlocks] = useState<HostelBlock[]>([
-    { id: '1', name: 'Block A', rooms: 48, warden: 'Ahmad Bin Ali', status: 'active' },
-    { id: '2', name: 'Block B', rooms: 52, warden: 'Sarah Tan', status: 'active' },
-    { id: '3', name: 'Block C', rooms: 36, warden: 'Kumar Raj', status: 'inactive' },
-    { id: '4', name: 'Block D', rooms: 44, warden: 'Unassigned', status: 'active' },
-  ]);
 
-  const activityLogs: ActivityLog[] = [
-    { id: '1', timestamp: '2:45 PM - Oct 29', action: 'Admin created new Warden account', performedBy: 'Admin01', status: 'success' },
-    { id: '2', timestamp: '2:30 PM - Oct 29', action: 'HR exported monthly report', performedBy: 'HR Chen', status: 'success' },
-    { id: '3', timestamp: '1:15 PM - Oct 29', action: 'Warden resolved alert in Room 315', performedBy: 'Warden Ahmad', status: 'success' },
-    { id: '4', timestamp: '12:50 PM - Oct 29', action: 'System error occurred', performedBy: 'System', status: 'error' },
-    { id: '5', timestamp: '11:22 AM - Oct 29', action: 'New block assigned to warden', performedBy: 'Admin01', status: 'success' },
-  ];
+  // Empty logs - ready for real activity tracking integration
+  const activityLogs: ActivityLog[] = [];
 
-  const maintenanceLogs: MaintenanceLog[] = [
-    { 
-      id: '1', 
-      timestamp: '8:15 PM - Oct 31', 
-      action: 'Broken outlet reported', 
-      performedBy: 'Warden Ahmad', 
-      status: 'pending',
-      room: 'Room 104',
-      block: 'Block A',
-      issueType: 'brokenOutlet',
-      priority: 'high',
-      description: 'Outlet 3 not working, sparking observed',
-      reportType: 'warden'
-    },
-    { 
-      id: '2', 
-      timestamp: '3:20 PM - Oct 30', 
-      action: 'Electrical issue reported', 
-      performedBy: 'Warden Sarah', 
-      status: 'in-progress',
-      room: 'Room 215',
-      block: 'Block B',
-      issueType: 'electricalIssue',
-      priority: 'urgent',
-      description: 'Frequent circuit breaker trips',
-      reportType: 'warden'
-    },
-    { 
-      id: '3', 
-      timestamp: '10:30 AM - Oct 29', 
-      action: 'Maintenance completed', 
-      performedBy: 'Maintenance Team', 
-      status: 'completed',
-      room: 'Room 103',
-      block: 'Block A',
-      reportType: 'technician'
-    },
-  ];
+  // Convert Firebase maintenance reports to MaintenanceLog format
+  const maintenanceLogs: MaintenanceLog[] = maintenanceReports.map(report => ({
+    id: report.id,
+    timestamp: report.reportedAt.toDate().toISOString(),
+    action: `${report.issueType.replace(/_/g, ' ')} - ${report.description.substring(0, 50)}${report.description.length > 50 ? '...' : ''}`,
+    performedBy: report.reportedBy,
+    status: report.status,
+    room: report.roomNumber,
+    issueType: report.issueType,
+    priority: report.priority,
+    description: report.description,
+    reportType: 'warden'
+  }));
 
+  // Calculate real stats from loaded data
   const stats = {
-    totalWardens: accounts.filter(a => a.role === 'Warden' && a.status === 'active').length,
-    totalHR: accounts.filter(a => a.role === 'HR' && a.status === 'active').length,
-    totalAlerts: 145,
-    activeDevices: 186,
-    totalHostels: blocks.length,
-    offlineDevices: 3,
+    // Count active wardens from user management - normalize role comparison
+    totalWardens: accounts.filter(a => 
+      a.role && a.role.toLowerCase() === 'warden' && 
+      a.status === 'active'
+    ).length,
+    
+    // Count active HR from user management - normalize role comparison
+    totalHR: accounts.filter(a => 
+      a.role && a.role.toLowerCase() === 'hr' && 
+      a.status === 'active'
+    ).length,
+    
+    // Count total alerts from maintenance reports
+    totalAlerts: maintenanceReports.filter(r => r.priority === 'high').length,
+    
+    // Count active devices (online devices from Firebase)
+    activeDevices: devices.filter(d => d.online).length,
+    
+    // Count active blocks from block management
+    totalHostels: blocks.filter(block => block.status === 'active').length,
+    
+    // Count offline devices
+    offlineDevices: devices.filter(d => !d.online).length,
   };
 
-  const monthlyAlertsData = [
-    { month: 'Jan', alerts: 12 },
-    { month: 'Feb', alerts: 19 },
-    { month: 'Mar', alerts: 15 },
-    { month: 'Apr', alerts: 23 },
-    { month: 'May', alerts: 18 },
-    { month: 'Jun', alerts: 25 },
-  ];
+  // Debug log to verify stats calculation
+  console.log('📊 Admin Dashboard Stats:', {
+    totalUsers: accounts.length,
+    totalWardens: stats.totalWardens,
+    totalHR: stats.totalHR,
+    totalBlocks: blocks.length,
+    activeBlocks: stats.totalHostels,
+    totalDevices: devices.length,
+    activeDevices: stats.activeDevices,
+    offlineDevices: stats.offlineDevices,
+    totalAlerts: stats.totalAlerts,
+    userRoles: accounts.map(a => ({email: a.email, role: a.role, status: a.status}))
+  });
+
+  // Generate monthly alerts data from maintenance reports
+  const monthlyAlertsData: { month: string; alerts: number }[] = (() => {
+    // Get last 6 months
+    const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const now = new Date();
+    const monthsData: { month: string; alerts: number }[] = [];
+    
+    for (let i = 5; i >= 0; i--) {
+      const date = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      const monthName = monthNames[date.getMonth()];
+      const year = date.getFullYear();
+      const monthKey = `${monthName} ${year}`;
+      
+      // Count maintenance reports for this month
+      const alertCount = maintenanceReports.filter(report => {
+        const reportDate = report.reportedAt.toDate();
+        return reportDate.getMonth() === date.getMonth() && 
+               reportDate.getFullYear() === date.getFullYear();
+      }).length;
+      
+      monthsData.push({
+        month: monthName,
+        alerts: alertCount
+      });
+    }
+    
+    return monthsData;
+  })();
 
   // Event handlers
   const handleEditUser = (account: UserAccount) => {
@@ -245,6 +309,8 @@ export function AdminDashboard({ onBack, onLogout }: AdminDashboardProps) {
     setEditFormName(account.name || '');
     setEditFormEmail(account.email || '');
     setEditFormRole(account.role || '');
+    setEditFormPhoneNumber(account.phoneNumber || '');
+    setEditFormPosition(account.position || account.role || '');
     setShowEditUserModal(true);
   };
 
@@ -297,6 +363,7 @@ export function AdminDashboard({ onBack, onLogout }: AdminDashboardProps) {
     setFormEmail('');
     setFormRole('');
     setFormPassword('');
+    setFormAssignedRooms([]);
   };
 
   const handleSaveUser = async () => {
@@ -336,7 +403,8 @@ export function AdminDashboard({ onBack, onLogout }: AdminDashboardProps) {
         name: formName.trim(),
         email: formEmail.trim().toLowerCase(),
         password: formPassword.trim(),
-        role: formRole
+        role: formRole,
+        assignedRooms: formAssignedRooms
       });
 
       // Add to local accounts list immediately
@@ -386,6 +454,13 @@ export function AdminDashboard({ onBack, onLogout }: AdminDashboardProps) {
     setEditFormName('');
     setEditFormEmail('');
     setEditFormRole('');
+    setEditFormPhoneNumber('');
+    setEditFormPosition('');
+    setEditFormPassword('');
+    setEditFormConfirmPassword('');
+    setShowPasswordFields(false);
+    setShowEditPassword(false);
+    setShowEditConfirmPassword(false);
   };
 
   const handleSaveEditUser = async () => {
@@ -420,18 +495,44 @@ export function AdminDashboard({ onBack, onLogout }: AdminDashboardProps) {
       return;
     }
 
+    // Password validation if password change is requested
+    if (showPasswordFields) {
+      if (!editFormPassword.trim()) {
+        toast.error('New password is required');
+        return;
+      }
+
+      if (editFormPassword.length < 6) {
+        toast.error('Password must be at least 6 characters long');
+        return;
+      }
+
+      if (editFormPassword !== editFormConfirmPassword) {
+        toast.error('Passwords do not match');
+        return;
+      }
+    }
+
     try {
       // Update user with Firebase
       await updateUserAccount(editingUser.id, {
         name: editFormName.trim(),
         email: editFormEmail.trim().toLowerCase(),
-        role: editFormRole
+        role: editFormRole,
+        phoneNumber: editFormPhoneNumber.trim(),
+        position: editFormPosition.trim()
       });
+
+      // Update password if requested
+      if (showPasswordFields && editFormPassword.trim()) {
+        await updateUserPassword(editingUser.id, editFormPassword);
+        console.log('✅ User password update requested');
+      }
 
       // Update local accounts list
       setAccounts(prev => prev.map(account => 
         account.id === editingUser.id 
-          ? { ...account, name: editFormName.trim(), email: editFormEmail.trim().toLowerCase(), role: editFormRole }
+          ? { ...account, name: editFormName.trim(), email: editFormEmail.trim().toLowerCase(), role: editFormRole, phoneNumber: editFormPhoneNumber.trim(), position: editFormPosition.trim() }
           : account
       ));
       
@@ -439,11 +540,16 @@ export function AdminDashboard({ onBack, onLogout }: AdminDashboardProps) {
       resetEditUserForm();
       setShowEditUserModal(false);
       
+      let successMessage = 'User updated successfully!';
+      if (showPasswordFields) {
+        successMessage += ' Password reset has been requested - user will need to set a new password on next login.';
+      }
+      toast.success(successMessage);
       console.log('User updated successfully:', editFormEmail);
       
     } catch (error) {
       console.error('Error updating user:', error);
-      alert('Error updating user. Please try again.');
+      toast.error('Error updating user. Please try again.');
     }
   };
 
@@ -463,37 +569,61 @@ export function AdminDashboard({ onBack, onLogout }: AdminDashboardProps) {
     setBlockFormWarden('');
   };
 
-  const handleSaveBlock = () => {
+  const handleSaveBlock = async () => {
     if (!editingBlock) return;
 
-    // Validation
-    if (!blockFormName.trim()) {
-      return;
-    }
-    
-    if (!blockFormRooms.trim() || isNaN(parseInt(blockFormRooms))) {
-      return;
-    }
+    try {
+      // Validation
+      if (!blockFormName.trim()) {
+        alert('Block name is required');
+        return;
+      }
+      
+      if (!blockFormRooms.trim() || isNaN(parseInt(blockFormRooms))) {
+        alert('Valid room count is required');
+        return;
+      }
 
-    // Update block
-    setBlocks(prev => prev.map(block => 
-      block.id === editingBlock.id 
-        ? { 
-            ...block, 
-            name: blockFormName.trim(),
-            rooms: parseInt(blockFormRooms),
-            warden: blockFormWarden || 'Unassigned'
-          }
-        : block
-    ));
+      // Update block in Firebase
+      await updateBlock(editingBlock.id, {
+        name: blockFormName.trim(),
+        rooms: parseInt(blockFormRooms),
+        warden: blockFormWarden || 'Unassigned'
+      });
 
-    // Reset form and close modal
-    resetBlockForm();
-    setShowEditBlockModal(false);
+      // Update local state
+      setBlocks(prev => prev.map(block => 
+        block.id === editingBlock.id 
+          ? { 
+              ...block, 
+              name: blockFormName.trim(),
+              rooms: parseInt(blockFormRooms),
+              warden: blockFormWarden || 'Unassigned',
+              updatedAt: new Date()
+            }
+          : block
+      ));
+
+      // Reset form and close modal
+      resetBlockForm();
+      setShowEditBlockModal(false);
+      
+      console.log('✅ Block updated successfully');
+    } catch (error) {
+      console.error('❌ Error updating block:', error);
+      alert('Error updating block. Please try again.');
+    }
   };
 
-  const handleDeleteBlock = (id: string) => {
-    setBlocks(prev => prev.filter(block => block.id !== id));
+  const handleDeleteBlock = async (id: string) => {
+    try {
+      await deleteBlock(id);
+      setBlocks(prev => prev.filter(block => block.id !== id));
+      console.log('✅ Block deleted successfully');
+    } catch (error) {
+      console.error('❌ Error deleting block:', error);
+      alert('Error deleting block. Please try again.');
+    }
   };
 
   const handleAddBlock = () => {
@@ -506,34 +636,39 @@ export function AdminDashboard({ onBack, onLogout }: AdminDashboardProps) {
     setAddBlockWarden('');
   };
 
-  const handleSaveNewBlock = () => {
-    // Validation
-    if (!addBlockName.trim()) {
-      return;
+  const handleSaveNewBlock = async () => {
+    try {
+      // Validation
+      if (!addBlockName.trim()) {
+        alert('Block name is required');
+        return;
+      }
+      
+      if (!addBlockRooms.trim() || isNaN(parseInt(addBlockRooms))) {
+        alert('Valid room count is required');
+        return;
+      }
+
+      // Create new block in Firebase
+      const newBlock = await createBlock({
+        name: addBlockName.trim(),
+        rooms: parseInt(addBlockRooms),
+        warden: addBlockWarden || 'Unassigned',
+        status: 'active'
+      });
+
+      // Add to local state
+      setBlocks(prev => [...prev, newBlock]);
+
+      // Reset form and close modal
+      resetAddBlockForm();
+      setShowAddBlockModal(false);
+      
+      console.log('✅ Block created successfully:', newBlock);
+    } catch (error) {
+      console.error('❌ Error creating block:', error);
+      alert('Error creating block. Please try again.');
     }
-    
-    if (!addBlockRooms.trim() || isNaN(parseInt(addBlockRooms))) {
-      return;
-    }
-
-    // Generate new ID
-    const newId = (Math.max(...blocks.map(block => parseInt(block.id)), 0) + 1).toString();
-
-    // Create new block
-    const newBlock: HostelBlock = {
-      id: newId,
-      name: addBlockName.trim(),
-      rooms: parseInt(addBlockRooms),
-      warden: addBlockWarden || 'Unassigned',
-      status: 'active'
-    };
-
-    // Add to blocks list
-    setBlocks(prev => [...prev, newBlock]);
-
-    // Reset form and close modal
-    resetAddBlockForm();
-    setShowAddBlockModal(false);
   };
 
   const handleAssignWarden = (blockId: string) => {
@@ -572,6 +707,26 @@ export function AdminDashboard({ onBack, onLogout }: AdminDashboardProps) {
 
   const handleChangePassword = () => {
     // TODO: Implement change password functionality
+  };
+
+  // Maintenance report status update handler
+  const handleMaintenanceStatusUpdate = async (logId: string, status: 'pending' | 'in-progress' | 'completed') => {
+    try {
+      await firebaseDeviceAPI.updateMaintenanceReportStatus(logId, status, userEmail || 'admin');
+      
+      // Update local state
+      setMaintenanceReports(prev =>
+        prev.map(report =>
+          report.id === logId ? { ...report, status } : report
+        )
+      );
+      
+      toast.success(`Maintenance report marked as ${status}`);
+      console.log('✅ Maintenance report status updated:', logId, status);
+    } catch (error) {
+      console.error('❌ Error updating maintenance report:', error);
+      toast.error('Failed to update report status');
+    }
   };
 
   return (
@@ -634,6 +789,8 @@ export function AdminDashboard({ onBack, onLogout }: AdminDashboardProps) {
         />
       )}
 
+
+
       {activeTab === 'logs' && (
         <AdminLogsViewer
           activityLogs={activityLogs}
@@ -642,6 +799,7 @@ export function AdminDashboard({ onBack, onLogout }: AdminDashboardProps) {
           setSearchQuery={setSearchQuery}
           dateFilter={dateFilter}
           setDateFilter={setDateFilter}
+          onMaintenanceStatusUpdate={handleMaintenanceStatusUpdate}
         />
       )}
 
@@ -751,6 +909,7 @@ export function AdminDashboard({ onBack, onLogout }: AdminDashboardProps) {
               />
             </div>
 
+            {/* Username Field */}
             {/* Email Field */}
             <div>
               <Label htmlFor="email" className="text-sm font-medium text-[#263238] dark:text-white">
@@ -873,6 +1032,131 @@ export function AdminDashboard({ onBack, onLogout }: AdminDashboardProps) {
                   <SelectItem value="warden">Warden</SelectItem>
                 </SelectContent>
               </Select>
+            </div>
+
+            {/* Phone Number Field */}
+            <div>
+              <Label htmlFor="editUserPhone" className="text-sm font-medium text-[#263238] dark:text-white flex items-center gap-2">
+                <Phone className="w-4 h-4 text-[#08796B]" />
+                Phone Number
+              </Label>
+              <Input
+                id="editUserPhone"
+                type="tel"
+                placeholder="Enter phone number"
+                value={editFormPhoneNumber}
+                onChange={(e) => setEditFormPhoneNumber(e.target.value)}
+                className="mt-1 bg-gray-50 dark:bg-gray-800 border-gray-200 dark:border-gray-600 focus:border-[#08796B] focus:ring-[#08796B]"
+              />
+            </div>
+
+            {/* Position Field */}
+            <div>
+              <Label htmlFor="editUserPosition" className="text-sm font-medium text-[#263238] dark:text-white flex items-center gap-2">
+                <Briefcase className="w-4 h-4 text-[#08796B]" />
+                Position
+              </Label>
+              <Input
+                id="editUserPosition"
+                type="text"
+                placeholder="Enter position/title"
+                value={editFormPosition}
+                onChange={(e) => setEditFormPosition(e.target.value)}
+                className="mt-1 bg-gray-50 dark:bg-gray-800 border-gray-200 dark:border-gray-600 focus:border-[#08796B] focus:ring-[#08796B]"
+              />
+            </div>
+
+            {/* Password Change Section */}
+            <div className="border-t pt-4">
+              <div className="flex items-center justify-between mb-3">
+                <Label className="text-sm font-medium text-[#263238] dark:text-white flex items-center gap-2">
+                  <Lock className="w-4 h-4 text-[#08796B]" />
+                  Password Settings
+                </Label>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    setShowPasswordFields(!showPasswordFields);
+                    if (showPasswordFields) {
+                      setEditFormPassword('');
+                      setEditFormConfirmPassword('');
+                    }
+                  }}
+                  className="text-xs"
+                >
+                  {showPasswordFields ? 'Cancel' : 'Change Password'}
+                </Button>
+              </div>
+              
+              {showPasswordFields && (
+                <div className="space-y-3">
+                  <div>
+                    <Label htmlFor="editUserPassword" className="text-sm font-medium text-[#263238] dark:text-white">
+                      New Password
+                    </Label>
+                    <div className="relative mt-1">
+                      <Input
+                        id="editUserPassword"
+                        type={showEditPassword ? "text" : "password"}
+                        placeholder="Enter new password (min 6 characters)"
+                        value={editFormPassword}
+                        onChange={(e) => setEditFormPassword(e.target.value)}
+                        className="pr-10 bg-gray-50 dark:bg-gray-800 border-gray-200 dark:border-gray-600 focus:border-[#08796B] focus:ring-[#08796B]"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowEditPassword(!showEditPassword)}
+                        className="absolute right-3 top-1/2 transform -translate-y-1/2"
+                      >
+                        {showEditPassword ? (
+                          <EyeOff className="w-4 h-4 text-gray-400" />
+                        ) : (
+                          <Eye className="w-4 h-4 text-gray-400" />
+                        )}
+                      </button>
+                    </div>
+                  </div>
+                  <div>
+                    <Label htmlFor="editUserConfirmPassword" className="text-sm font-medium text-[#263238] dark:text-white">
+                      Confirm New Password
+                    </Label>
+                    <div className="relative mt-1">
+                      <Input
+                        id="editUserConfirmPassword"
+                        type={showEditConfirmPassword ? "text" : "password"}
+                        placeholder="Confirm new password"
+                        value={editFormConfirmPassword}
+                        onChange={(e) => setEditFormConfirmPassword(e.target.value)}
+                        className="pr-10 bg-gray-50 dark:bg-gray-800 border-gray-200 dark:border-gray-600 focus:border-[#08796B] focus:ring-[#08796B]"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowEditConfirmPassword(!showEditConfirmPassword)}
+                        className="absolute right-3 top-1/2 transform -translate-y-1/2"
+                      >
+                        {showEditConfirmPassword ? (
+                          <EyeOff className="w-4 h-4 text-gray-400" />
+                        ) : (
+                          <Eye className="w-4 h-4 text-gray-400" />
+                        )}
+                      </button>
+                    </div>
+                  </div>
+                  {editFormPassword && editFormConfirmPassword && editFormPassword !== editFormConfirmPassword && (
+                    <p className="text-xs text-red-500">Passwords do not match</p>
+                  )}
+                  {editFormPassword && editFormPassword.length < 6 && (
+                    <p className="text-xs text-red-500">Password must be at least 6 characters</p>
+                  )}
+                  <div className="bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 rounded-lg p-3">
+                    <p className="text-xs text-yellow-800 dark:text-yellow-200">
+                      ⚠️ Changing password will require the user to sign in again with their new password.
+                    </p>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
 
@@ -1071,7 +1355,10 @@ export function AdminDashboard({ onBack, onLogout }: AdminDashboardProps) {
                 <option value="">Choose a warden...</option>
                 <option value="">Unassigned</option>
                 {accounts
-                  .filter(account => account.role === 'Warden' && account.status === 'active')
+                  .filter(account => 
+                    (account.role === 'warden' || account.role === 'Warden') && 
+                    account.status === 'active'
+                  )
                   .map(warden => (
                     <option key={warden.id} value={warden.name}>
                       {warden.name}

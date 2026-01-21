@@ -1,0 +1,14 @@
+{
+  "name": "tuya-smart-plug-functions",
+  "version": "1.0.0",
+  "description": "Firebase Functions for Tuya Smart Plug integration",
+  "main": "index.js",
+  "dependencies": {
+    "firebase-admin": "^11.0.0",
+    "firebase-functions": "^4.0.0",
+    "node-fetch": "^2.6.7"
+  },
+  "engines": {
+    "node": "20"
+  }
+}

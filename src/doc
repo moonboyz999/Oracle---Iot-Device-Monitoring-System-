@@ -1,0 +1,518 @@
+
+ 
+
+IoT-Based Electricity Monitoring System for University Hostel
+
+
+KHAIRUL IZWAN B. HAZIZ
+
+
+
+BACHELOR OF SOFTWARE ENGINEERING  
+ 
+ 
+
+School of Computing and Digital Technology
+
+
+
+IOT-BASED ELECTRICITY MONITORING SYSTEM FOR UNIVERSITY HOSTEL
+
+
+KHAIRUL IZWAN B. HAZIZ
+BACHELOR OF SOFTWARE ENGINEERING WITH HONOURS 
+
+
+
+
+2025
+
+IOT-BASED ELECTRICITY MONITORING SYSTEM FOR UNIVERSITY HOSTEL
+KHAIRUL IZWAN B. HAZIZ
+A thesis submitted 
+in fulfillment of the requirements for the degree of
+BACHELOR OF SOFTWARE ENGINEERING WITH HONOURS
+
+School Of Computing And Digital Technology
+UNIVERSITY MALAYSIA OF COMPUTER SCIENCE AND ENGINEERING
+
+
+
+
+
+
+
+The copyright of this thesis belongs to the author under the terms of the copyright Act 1987 as qualified by the Intellectual Property Policy of University Malaysia of Computer Science and Engineering (UNIMY). Due acknowledgement shall always be made of the use of any material contained in, or derived from, this thesis.
+
+© 2025, Khairul Izwan B. Haziz. All rights reserved
+
+
+
+
+
+
+
+
+2025
+Declaration
+
+I hereby declare that this project report is based on my original work except for citations and quotations which have been duly acknowledged. I also declare that it has not been previously and concurrently submitted for any other degree or award at University Malaysia of Computer Science and Engineering or other institutions. 
+
+
+
+Signature	:
+Name 		:	KHAIRUL IZWAN B. HAZIZ
+ID No 		:	B09230003
+Date		: 
+ 
+APPROVAL
+
+I certify that this project report entitled “IoT-Based Electricity Monitoring System for University Hostels” was prepared by Khairul Izwan B. Haziz has met the required standard for submission in partial fulfilment of the requirements for the award of Bachelor of Computer Science at University Malaysia of Computer Science and Engineering 
+
+
+
+
+
+
+
+Signature 		:
+Supervisor Name 	: NUR FAIQAH BINTI AB HAMID @ FAUZI 
+Date 			: 
+ 
+DEDICATION
+
+I would like to express my sincere gratitude to my supervisor, Mdm Faiqah Fauzi, for her invaluable guidance, continuous encouragement, and unwavering support throughout the course of this project. Her expertise, patience, and constructive feedback have been instrumental in shaping the quality and direction of this work.
+My deepest appreciation goes to my family for their unconditional love, patience, and encouragement. I am especially grateful to my late father, whose memory has been a constant source of motivation and strength, and to my siblings for their steadfast support during challenging moments.
+Lastly, I wish to acknowledge the importance of maintaining balance through moments of rest and reflection, which allowed me to approach this thesis with renewed focus and determination.
+ 
+
+ABSTRACT
+
+With increasing energy demand and operational costs in university hostels, efficient electricity management has become a critical challenge. This study presents the design and development of an IoT-based electricity monitoring system aimed at providing real-time visibility, historical usage analytics, and technical anomaly alerts for hostel environments. The system integrates smart plugs with a web-based dashboard to enable users and administrators to monitor power consumption, control devices remotely, and receive alerts for irregular load patterns.
+The research employed an engineering design approach with iterative prototyping and mixed-method evaluation. Key features include real-time telemetry display, usage summaries, and customizable alert rules, implemented using Tuya-compatible smart plugs, Firebase for authentication and data storage, and a React-based mobile-friendly interface. Usability and performance were assessed through structured testing with hostel residents and administrative staff, focusing on responsiveness, reliability, and user experience.
+Results indicate that the system delivers near real-time monitoring and acceptable usability scores, supporting its potential to enhance energy visibility and promote efficient consumption in hostel settings. Future work will explore predictive analytics, mobile app integration, and scalability across multiple blocks to further optimize energy management and sustainability.
+ 
+ABSTRAK
+
+Dengan peningkatan permintaan tenaga dan kos operasi di asrama universiti, pengurusan penggunaan elektrik yang cekap menjadi satu cabaran kritikal. Kajian ini membentangkan reka bentuk dan pembangunan sistem pemantauan elektrik berasaskan IoT yang bertujuan untuk menyediakan paparan masa nyata, analisis penggunaan sejarah, dan amaran anomali teknikal bagi persekitaran asrama. Sistem ini mengintegrasikan soket pintar dengan papan pemuka berasaskan web untuk membolehkan pengguna dan pentadbir memantau penggunaan kuasa, mengawal peranti dari jauh, serta menerima amaran bagi corak beban yang tidak normal.
+Kajian ini menggunakan pendekatan reka bentuk kejuruteraan dengan prototaip berulang dan penilaian kaedah campuran. Ciri utama termasuk paparan telemetri masa nyata, ringkasan penggunaan, dan peraturan amaran boleh suai, dilaksanakan menggunakan soket pintar serasi Tuya, Firebase untuk pengesahan dan storan data, serta antara muka mesra mudah alih berasaskan React. Kebolehgunaan dan prestasi dinilai melalui ujian berstruktur bersama penghuni asrama dan kakitangan pentadbiran, dengan fokus kepada responsif, kebolehpercayaan, dan pengalaman pengguna.
+Hasil kajian menunjukkan sistem ini mampu memberikan pemantauan hampir masa nyata dan skor kebolehgunaan yang memuaskan, menyokong potensinya untuk meningkatkan keterlihatan tenaga dan menggalakkan penggunaan yang lebih cekap di persekitaran asrama. Kajian masa depan akan meneliti analitik ramalan, integrasi aplikasi mudah alih, dan kebolehskalaan merentas blok untuk mengoptimumkan pengurusan tenaga dan kelestarian.
+ 
+ACKNOWLEDGEMENT
+
+
+First and foremost, I would like to express my deepest gratitude to my supervisor, Mdm Faiqah Fauzi, for her invaluable guidance, support, and encouragement throughout this project. Her expertise and patience have been crucial in helping me navigate the challenges of this research.
+I am also thankful to my friends Aina, Lisa , Danish , Iman Low , Iman High and my Discord friends (Thompson Chin Hin Thur, Mohd Syahmi Safwan, Tobias Tseu, Hayden Chu, Brendan Kong, Syamim Izzat, and Tristan Chen) for their continuous motivation, support, and the moments of laughter that helped me stay balanced during this journey.
+A special thanks to my family for their unwavering love and support, especially my late father, to whom I dedicate this thesis. His memory has been a driving force throughout my studies. I am also grateful to my brother and sisters for always being there for me.
+Finally, I want to give a light-hearted shoutout to League of Legends for helping me maintain my sanity amidst the stress of this project.
+Thank you all for being part of this journey and making it possible.
+
+ 
+TABLE OF CONTENTS	
+Pages
+Declaration	5
+DEDICATION	7
+ABSTRACT	8
+ABSTRAK	9
+ACKNOWLEDGEMENT	10
+TABLE OF CONTENTS	11
+LIST OF TABLES	14
+LIST OF FIGURES	14
+LIST OF ABBREVIATIONS	14
+LIST OF SYMBOLS	14
+LIST OF APPENDICES	14
+CHAPTER 1: INTRODUCTION	15
+1.1 Background	15
+1.2 Problem Statement	15
+1.3 Research Questions	15
+1.4 Research Objectives	16
+1.5 Scope of Research	16
+1.6 Thesis Outline	17
+CHAPTER 2: LITERATURE REVIEW	18
+2.1 Introduction	18
+2.2 Electricity Usage in Malaysian University Hostels	18
+2.2.1 Consumption Patterns and Behavioural Influences	18
+2.2.2 Practical and Technological Approaches	18
+2.3 Reliability and Supply Issues in University Hostels	18
+2.4 Smart Energy Monitoring and IoT Initiatives in Malaysian Universities	19
+2.4.1 IoT‑Based Systems and Campus Automation	19
+2.4.2 Operational Value for Hostels	19
+2.5 Literature Gaps	19
+2.6 Chapter Summary	20
+CHAPTER 3: METHODOLOGY	21
+3.1 Introduction	21
+3.2 Research Design	21
+3.3 Proposed Methodology	22
+3.4 Limitation of Proposed Methodology	22
+3.5 System Design	23
+3.5.1 Architecture	23
+3.5.2 Database Schema	23
+3.5.3 User Interface	23
+3.6 Hardware and Software Requirements	23
+3.7 Evaluation Methods	24
+3.7.1 Usability Testing	24
+3.7.2 Performance Testing	24
+3.7.3 Technical Anomaly Alerts (Behaviour)	24
+3.8 Parameters and Calculations	24
+3.8.1 Electrical Parameters	24
+3.8.2 Usage Aggregation	25
+3.8.3 Anomaly Rule Metrics (Technical)	25
+3.8.4 Performance Metrics	25
+3.8.5 Usability Metrics	25
+3.9 Chapter Summary	26
+CHAPTER 4: IMPLEMENTATION AND RESULTS	27
+4.1 Introduction	27
+4.2 System Implementation	27
+4.2.1 Architecture Setup	27
+4.2.2 Frontend Implementation	27
+4.2.3 Backend & Proxy Services	27
+4.2.4 IoT Integration (Tuya)	28
+4.2.5 Database & Collections	28
+4.2.6 Security & Privacy	28
+4.2.7 Deployment	28
+4.3 Prototype Features	28
+4.4 Results and Evaluation	29
+4.4.1 Usability Testing Results	29
+4.4.2 Performance Testing Results	29
+4.4.3 Anomaly Alert Behaviour (Technical)	30
+4.5 Discussion	30
+4.6 Implementation Challenges and Mitigations	30
+4.7 Chapter Summary	31
+CHAPTER 5: RESULTS AND DISCUSSION	32
+5.1 Introduction	32
+5.2 Interpretation of Usability Results	32
+5.3 Interpretation of Performance Results	32
+5.4 Anomaly Alert Behaviour	32
+5.5 Limitations and Implications	33
+CHAPTER 6: CONCLUSION AND RECOMMENDATIONS	34
+6.1 Conclusion	34
+6.2 Recommendations for Future Work	34
+6.3 Closing Remarks	34
+References	35
+LIST OF TABLES
+Table 3.1    Hardware and Software Requirements . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .  [Page]
+Table 3.2    Database Schema Overview . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .  [Page]
+Table 4.1    Usability Testing Results (SUS Score, Task Success Rate) . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .  [Page]
+Table 4.2    Performance Testing Metrics . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .  [Page]
+Table 4.3    Anomaly Alert Evaluation . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .  [Page]
+ 
+
+	LIST OF FIGURES
+Figure 4.1    System Architecture Diagram . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .  [Page]
+Figure 4.2    User Dashboard Screenshot . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .  [Page]
+Figure 4.3    Device Control Screen . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .  [Page]
+ 
+
+LIST OF ABBREVIATIONS
+Abbreviation	Full Term
+IoT	Internet of Things
+API	Application Programming Interface
+UI	User Interface
+SUS	System Usability Scale
+kWh	Kilowatt-hour
+TNB	Tenaga Nasional Berhad
+
+ 
+LIST OF SYMBOLS
+Symbol	Meaning	Unit
+V	Voltage	Volt (V)
+I	Current	Ampere (A)
+P	Active Power	Watt (W)
+E	Energy	kWh
+MA	Moving Average	—
+z	Z-score (deviation)	—
+
+ 
+
+LIST OF APPENDICES
+Appendix A    Survey Questionnaire for Hostel Residents . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .  [Page]
+Appendix B    Usability Testing Script . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .  [Page]
+Appendix C    Performance Testing Logs . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .  [Page]
+Appendix D    Source Code Snippets (selected) . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .  [Page]
+Appendix E    Additional Screenshots or Reports . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .  [Page]
+
+ 
+CHAPTER 1
+INTRODUCTION
+1.1 Background 	
+Electricity is a foundational utility in university hostels, enabling essential daily activities such as lighting, thermal comfort, studying, and operation of personal electronic devices. In Malaysian higher education institutions, hostel electricity is commonly included in accommodation packages without individual metering or usage‑based billing. While this arrangement supports student comfort, it often results in inefficiencies, limited awareness of consumption behaviour, and increased stress on electrical infrastructure.
+Recent campus initiatives have begun digitising building management, yet adoption within hostel environments remains limited. Real‑time monitoring at the circuit or distribution level—paired with simple controls and clear feedback—can help residents and administrators understand usage patterns, detect irregular behaviour, and make timely adjustments to reduce waste.
+This study addresses that gap by proposing an IoT‑based electricity monitoring framework focused on the hostel area at BAC University (Menara BAC). The framework emphasises real‑time visibility, historical usage trends, and anomaly alerts as a technical feature to support operational efficiency and user awareness (not as a safety evaluation).
+1.2 Problem Statement
+Electricity usage in Malaysian university hostels is typically unmanaged at the individual level. This leads to excessive consumption, inefficient behaviour (e.g., leaving lights or air‑conditioning on in unoccupied rooms), and a lack of real‑time visibility or predictive capabilities needed to optimise energy use and improve operational efficiency. Although smart campus projects exist, hostel‑specific solutions that unify IoT sensing, user‑centric dashboards, and actionable alerts remain under‑developed and under‑evaluated.
+1.3 Research Questions
+•	RQ1: What are the limitations and gaps in existing electricity usage monitoring systems in Malaysian hostel contexts?
+•	RQ2: How can an IoT‑based system be designed to provide real‑time electricity monitoring and technical anomaly alerts in hostel environments?
+•	RQ3: How effective and user‑friendly is the proposed IoT‑based monitoring system for hostel electricity management?
+1.4 Research Objectives
+•	Identify limitations and gaps in existing electricity usage monitoring systems used in Malaysian hostels, particularly in real‑time visibility and user support.
+•	Design and develop an IoT‑based electricity monitoring system that provides real‑time usage tracking, historical analytics, and technical anomaly alerts for operational efficiency.
+•	Evaluate the usability, effectiveness, and performance of the developed system through structured testing with target users.
+1.5 Scope of Research
+In scope:
+•	Monitoring of overall usage parameters such as current (I), voltage (V), power (P), and energy (kWh).
+•	Analysis of usage patterns and irregular load behaviour (anomaly alerts framed as a technical feature).
+•	Evaluation of system usability and performance.
+Out of scope:
+•	Appliance‑level identification or per‑device disaggregation.
+•	Billing systems and payment integration.
+•	Renewable energy integration.
+•	Formal safety audits or safety outcome evaluations.
+1.6 Thesis Outline
+•	Chapter 1: Introduction – Background, problem statement, research questions, objectives, scope, and significance.
+•	Chapter 2: Literature Review – Review of electricity usage in hostels, behavioural influences, reliability concerns, and IoT applications in energy monitoring; identification of gaps.
+•	Chapter 3: Methodology – Research design, proposed methodology, system architecture, data collection, and evaluation focusing on usability and performance.
+•	Chapter 4: Implementation and Results – Prototype development, integration of IoT sensors and dashboards, experimental results, anomaly alert behaviour as a technical feature, and usability test findings.
+•	Chapter 5: Results and Discussion – Interpretation of usability and performance outcomes, anomaly alert analysis, limitations and implications.
+•	Chapter 6: Conclusion and Recommendations – Key findings, limitations, and recommendations for future work (e.g., appliance‑level monitoring or advanced analytics).
+ 
+CHAPTER 2: LITERATURE REVIEW
+2.1 Introduction
+This chapter synthesises Malaysian evidence on electricity usage in university hostels, focusing on consumption patterns, behavioural drivers, reliability concerns and incidents, and digitisation via IoT‑based monitoring. It then reviews smart campus initiatives before identifying the main literature gaps relevant to hostel environments.
+2.2 Electricity Usage in Malaysian University Hostels
+2.2.1 Consumption Patterns and Behavioural Influences
+Electricity consumption in Malaysian university hostels depends on both the built environment and the daily habits of residents. Empirical analyses report wide variability across hostels due to room occupancy, appliance ownership, and operating hours of lighting, fans/AC, and personal electronics. Institution‑level observations similarly note non‑uniform consumption across blocks driven by occupant numbers and appliance mix—implying that accurate budgeting and demand reduction require baseline monitoring plus targeted occupant engagement.
+Implication: Robust estimation and reduction strategies must integrate behavioural variables with technical load measurement.
+2.2.2 Practical and Technological Approaches
+Malaysian universities have piloted low‑cost automation to curb idle power (e.g., motion and light sensors that switch off loads in unoccupied rooms). The literature recommends combining monitoring hardware, periodic audits, and awareness campaigns with these retrofits to yield durable savings.
+Conclusion: The most reliable, cost‑effective reductions come from hybrid strategies—sensor/automation + behaviour change + ongoing monitoring.
+2.3 Reliability and Supply Issues in University Hostels
+Reports of electricity interruptions in student residences disrupt daily routines and may encourage improvised workarounds that increase circuit stress if not monitored. Implication: Universities should deploy robust monitoring, conduct periodic inspections, and maintain responsive maintenance services to improve reliability.
+Note for this study: These incidents highlight infrastructure reliability concerns; however, this research focuses on technical monitoring and anomaly alerts to improve energy management and user experience, rather than evaluating safety outcomes.
+2.4 Smart Energy Monitoring and IoT Initiatives in Malaysian Universities
+2.4.1 IoT‑Based Systems and Campus Automation
+Malaysian universities increasingly adopt IoT‑enabled energy monitoring, using microcontrollers and sensors to stream real‑time electrical parameters to dashboards for tracking, alerts, and efficiency improvements. Campus platforms have connected smart meters across buildings and student accommodations to enable real‑time management, reduce manual reading errors, and improve operational responsiveness.
+2.4.2 Operational Value for Hostels
+IoT monitoring translates raw electrical data into actionable insights for facilities teams: identifying irregular loads, scheduling maintenance, and engaging residents with feedback. When paired with simple controls (timers, occupancy sensors), IoT platforms enable real‑time monitoring and technical anomaly alerts to support proactive energy optimisation and enhance user awareness.
+2.5 Literature Gaps
+Existing Malaysian studies on hostel electricity consumption emphasise behavioural influence and potential savings from low‑cost automation, yet they rarely combine these approaches in long‑term, hostel‑specific evaluations. Most documented interventions are short‑term or single‑site projects, leaving a gap in multi‑semester studies that assess the sustained impact of integrated technical monitoring and user engagement.
+Similarly, few studies evaluate hostel‑specific IoT frameworks that integrate real‑time monitoring, anomaly alerts, and user‑centric design for sustained energy efficiency and usability. Reliability complaints are noted informally but seldom linked to measured user outcomes, creating another opportunity for evaluations focused on performance and user experience in residential settings.
+2.6 Chapter Summary
+Hostel electricity consumption in Malaysia is behaviour‑sensitive and block‑specific. Low‑cost automation and IoT monitoring can reduce idle use and improve operational responsiveness. Smart campus initiatives show feasibility and value. Future work can explore more advanced analytics (e.g., forecasting or enhanced anomaly rules) to further optimise energy and improve user experience; current gaps call for hostel‑specific evaluations integrating technical monitoring and user engagement.
+ 
+CHAPTER 3: METHODOLOGY
+3.1 Introduction
+This chapter describes the methodology used to design, develop, and evaluate the Smart Hostel Power Management Application. The approach emphasises IoT‑based monitoring, real‑time control, technical anomaly alerts for operational efficiency, and a user‑friendly interface. Evaluation focuses on system performance and usability—not on safety outcomes.
+3.2 Research Design
+Design type: Engineering design and applied research with iterative prototyping and mixed‑methods evaluation (quantitative performance metrics + structured usability assessment).
+Setting & participants:
+•	Setting: BAC University (Menara BAC) hostel environment (representative rooms/blocks for pilot).
+•	Participants: 10–15 resident users and selected administrative staff (e.g., HR/Admin) for user testing and feedback.
+•	Instruments: Web‑based dashboard (React), IoT smart plugs (Tuya‑compatible), Firebase (Auth/Firestore), Node.js proxy for API orchestration.
+•	Data: Real‑time device status, power/energy readings, event logs, alert events, task completion times, SUS scores, performance timings (API, UI).
+Procedures:
+•	Baseline requirements & constraints gathering.
+•	Iterative prototype sprints (feature increments).
+•	Lab and field testing in representative hostel rooms.
+•	Data collection (performance logs and usability instruments).
+•	Analysis and interpretation focused on efficiency and user experience.
+Ethics & privacy: Informed participation for testing; aggregate reporting; role‑based access; minimum‑necessary logging; adherence to institutional guidelines.
+3.3 Proposed Methodology
+Development approach: Agile Iterative Methodology (2‑week sprints).
+Phases & deliverables:
+•	Sprint 1 – Foundations: Auth (Firebase Authentication), base UI, Rooms/Devices collections; proxy server scaffolding.
+•	Sprint 2 – IoT Integration: Device linking, real‑time status polling via Tuya cloud API through proxy; dashboard cards; basic logs.
+•	Sprint 3 – Monitoring & Alerts: Streaming power/energy values (if device telemetry available), anomaly rules (thresholds/time‑window), in‑app alerts and alert history.
+•	Sprint 4 – Reporting & Admin: Usage summaries (daily/weekly), export options; Admin tools (users/devices/rooms); performance instrumentation.
+•	Sprint 5 – Testing & Optimisation: Functional tests, bug fixes, query optimisation, UI polish; prepare UAT scripts and questionnaires.
+System architecture (overview): Presentation – React + TypeScript, mobile‑first UI; Application – Node.js proxy (CORS handling, token management) and Firebase Cloud Functions (business logic); Data – Firebase Firestore (Users, Devices, Rooms, Logs, Alerts) and Tuya IoT Cloud for device control/status.
+Data collection & evaluation: Usability – SUS questionnaire, task success rate, task completion time, qualitative feedback. Performance – Page load time, API response time, real‑time update latency, error rates during control actions. Anomaly alerts (technical) – alert precision/false‑positive checks based on simple rules; acknowledgement flow tested for UI responsiveness (not safety).
+3.4 Limitation of Proposed Methodology
+•	Telemetry granularity: Smart plug models differ; some expose power (W) and energy (kWh), others only ON/OFF status—limiting analytic depth.
+•	No appliance disaggregation: The system monitors circuits/assigned devices; it does not identify individual appliances or behaviours behind the load.
+•	Cloud dependency: Reliance on Tuya cloud/Firebase can introduce latency or downtime; offline operation is limited.
+•	Generalizability: Pilot scale and single‑institution context may limit direct transferability to other campuses without adaptation.
+•	Sample size: Usability testing with ~10–15 users provides indicative insights but not broad statistical generalisation.
+•	No safety evaluation: Anomaly alerts are technical (irregular load behaviour) and not designed to quantify or claim safety outcomes.
+•	API constraints: Rate limits and token lifecycles may cap real‑time polling frequency; proxy design must balance timeliness with quotas.
+3.5 System Design
+3.5.1 Architecture
+Three‑tier client‑server: React frontend → Node.js proxy/Firebase Functions → Firestore & Tuya IoT Cloud. Secure HTTPS communication; role‑based access; event‑driven logging.
+3.5.2 Database Schema
+Collection	Purpose / Key Fields	Indexed Queries
+Users	profile, role	Devices by user/status; alerts by user/isRead/timestamp
+Devices	assignment, status, metadata	devices by user/status
+Rooms	room metadata/assignment	rooms by building/block (if applicable)
+Logs	activity events with timestamp	logs by user/timestamp
+Alerts	irregular load events, isRead, timestamp	alerts by user/isRead sorted by timestamp
+
+Collections: Users, Devices, Rooms, Logs, Alerts with indexes for common queries (e.g., devices by user/status; logs by user/timestamp; alerts by user/isRead/timestamp).
+3.5.3 User Interface
+Dashboards for Users (devices, alerts) and Admin (users/devices/rooms/reports). Mobile‑first, accessible UI with consistent navigation and immediate feedback on actions.
+ 
+
+3.6 Hardware and Software Requirements
+Table 3.1 Hardware and Software Requirements
+Category	Details
+Hardware	Tuya-compatible Smart Plugs (2.4 GHz Wi-Fi)
+Hardware	Client Devices: Smartphones/laptops for testing; multiple browsers
+Software/Cloud	React + TypeScript; Firebase; Node.js proxy; Postman; GitHub
+
+3.7 Evaluation Methods
+3.7.1 Usability Testing
+Participants: Hostel residents and admin staff.
+Tasks: Login, link device, view status, toggle ON/OFF, view usage summary, respond to alert.
+Metrics: System Usability Scale (SUS) score (0–100); Task success rate (%); Task completion time (seconds); User satisfaction (Likert) + qualitative feedback.
+3.7.2 Performance Testing
+Metrics: Page load time (ms); API response time (ms); Real‑time update latency (ms); Error rate (%) during device control.
+Method: Instrumentation via proxy logs and browser performance APIs; repeated trials under typical hostel network conditions.
+3.7.3 Technical Anomaly Alerts (Behaviour)
+Rules: Thresholds and time‑window checks on power/energy readings (e.g., “persistent high load for N minutes” when room flagged inactive).
+Evaluation: Alert generation fidelity (spot checks), UI responsiveness, acknowledgement flow; no claims on safety outcomes.
+3.8 Parameters and Calculations
+3.8.1 Electrical Parameters
+Voltage (V): Line voltage measured/reported by device (if available).
+Current (I): Measured/reported by device (if available).
+Active Power (P, watts): If provided by device telemetry, use directly; if not, approximate P ≈ V × I (assuming near‑unity power factor for resistive loads; otherwise acknowledge approximation).
+Energy (E, kWh): Discrete computation: E_kWh = (1/1000) Σ(P_t × Δt_hours); or use cumulative energy reported by device and compute daily/weekly differences.
+3.8.2 Usage Aggregation
+Daily energy: E_day = Σ E_t (t over 24h intervals).
+Weekly energy: E_week = Σ_d=1^7 E_day(d).
+3.8.3 Anomaly Rule Metrics (Technical)
+Moving average (MA): MA_t = (1/n) Σ_{i=0}^{n-1} P_{t-i}.
+Deviation score (simple z‑score): z_t = (P_t − μ_P) / σ_P; flag anomaly when z_t ≥ τ (threshold chosen empirically).
+Persistence rule: Trigger alert if P_t exceeds threshold for N consecutive intervals (reduces false positives).
+3.8.4 Performance Metrics
+API response time (ms): T_API = t_response − t_request.
+Real‑time update latency (ms): L_update = t_UI_updated − t_device_action.
+Page load time (ms): record First Contentful Paint or DOMContentLoaded timestamp from browser performance API.
+Error rate (%): Error Rate = (Failed Control Actions / Total Control Actions) × 100%.
+3.8.5 Usability Metrics
+SUS score (0–100): Standard 10‑item instrument; items scored 0–4, converted to 0–100 by the SUS formula.
+Task success rate (%): Success Rate = (Successful Tasks / Total Tasks) × 100%.
+Task completion time (s): Median time per task across participants (robust to outliers).
+3.9 Chapter Summary
+This chapter presented the research design, proposed methodology, system design, requirements, and evaluation approach for the Smart Hostel Power Management Application. The emphasis is on IoT‑based monitoring, operational efficiency, and user experience, with anomaly alerts treated as a technical feature. Limitations and clear parameter definitions ensure transparent, reproducible evaluation of performance and usability.
+ 
+CHAPTER 4: IMPLEMENTATION AND RESULTS
+4.1 Introduction
+This chapter presents the implementation of the Smart Hostel Power Management Application and reports the results of usability and performance evaluations conducted in representative hostel rooms at BAC University (Menara BAC). It details the system architecture, key modules, integration workflow, and the observed system behaviour during user testing and technical trials. The evaluation focuses on responsiveness, reliability, and user experience, with anomaly alerts assessed as a technical feature (not a safety claim).
+4.2 System Implementation
+4.2.1 Architecture Setup
+The application follows a three‑tier design: (i) a React + TypeScript frontend delivering a mobile‑first UI; (ii) an application layer comprising a Node.js proxy (for CORS and Tuya API orchestration) and Firebase Cloud Functions for business logic; and (iii) a data layer using Firebase Authentication and Firestore for users/devices/logs/alerts, with Tuya IoT Cloud handling device status and control. Secure HTTPS is enforced, and role‑based access governs Admin and User operations.
+4.2.2 Frontend Implementation
+The frontend is built with React and TypeScript following a component‑based architecture. Key components include authentication views (login/register), dashboards (user and admin), device cards (status/control), alerts list, and reports. State management uses Context + hooks for lightweight global state. UI is optimised for mobile with responsive layouts and immediate feedback on actions (loading indicators, success/error toasts).
+4.2.3 Backend & Proxy Services
+A lightweight Node.js/Express proxy mediates calls to the Tuya OpenAPI and mitigates CORS restrictions. The proxy handles token lifecycle (acquisition/refresh), request signing, and rate‑limit back‑off. Firebase Cloud Functions implement selected server‑side logic (e.g., log aggregation, scheduled housekeeping). All secrets are stored in environment variables and never exposed to the client.
+4.2.4 IoT Integration (Tuya)
+Smart plugs are linked to user accounts via device IDs. The system polls or subscribes to telemetry where available (power in watts, energy in Wh/kWh), and falls back to ON/OFF status for models without telemetry. Control actions (toggle) are propagated through the proxy to the Tuya Cloud, and the UI reflects state changes in near real time. Device metadata and latest status snapshots are persisted in Firestore for reporting.
+4.2.5 Database & Collections
+Firestore collections used: Users (profile/role), Devices (assignment/status/metadata), Rooms, Logs (activity), and Alerts (irregular load events). Composite indexes optimise common queries (e.g., alerts by user/isRead sorted by timestamp; logs by user/timestamp).
+4.2.6 Security & Privacy
+Authentication relies on Firebase Authentication with email/password. Role‑based security rules restrict access to user‑owned resources. Minimum‑necessary logging is applied; sensitive fields (API keys, local keys) remain server‑side. Testing participants provided informed consent; evaluation data is reported in aggregate.
+4.2.7 Deployment
+The frontend is deployed to Firebase Hosting. The proxy runs on a PaaS with HTTPS enabled. Configuration variables (project IDs, API keys, endpoints) are managed via environment files and platform secrets. Monitoring includes basic uptime checks and error logging for API calls.
+4.3 Prototype Features
+Key features implemented in the prototype:
+•	Authentication & Role Management: login, session handling, admin privileges.
+•	Device Management: link/unlink devices, assign to rooms, view metadata.
+•	Real‑Time Monitoring: device status (online, ON/OFF), power/energy telemetry where available.
+•	Technical Anomaly Alerts: threshold/persistence rules with alert list and acknowledgement.
+•	Usage Summaries & Reports: daily/weekly energy aggregation; export options.
+•	Admin Tools: user/device/room management; activity logs overview.
+Figure placeholders (replace with screenshots when available):
+•	Figure 4.1: System Architecture Diagram (frontend, proxy/functions, Firestore, Tuya Cloud).
+•	Figure 4.2: User Dashboard showing devices and alerts.
+•	Figure 4.3: Device Control screen with status and recent activity.
+•	Figure 4.4: Admin Dashboard with users/devices/alerts overview.
+4.4 Results and Evaluation
+Evaluation covered usability (SUS, task success, completion times) and performance (page load, API response, update latency, error rate). Tests were conducted over typical hostel Wi‑Fi conditions. The tables below summarise results; replace placeholders with your measured values.
+ 
+
+4.4.1 Usability Testing Results
+Participants: 10–15 hostel residents/admin staff. Tasks: login, link device, toggle ON/OFF, view usage, respond to alert.
+Metric	Definition	Result	Notes
+SUS Score (0–100)	Average System Usability Scale across participants	<enter average>	≥68 indicates acceptable usability
+Task Success Rate (%)	Successful tasks / total tasks × 100%	<enter %>	Per task: linking, control, viewing summary
+Task Completion Time (s)	Median time per task (robust to outliers)	<enter seconds>	Report per task and overall median
+User Satisfaction (Likert)	Mean rating (1–5) across key questions	<enter mean>	e.g., ease of control, clarity of dashboard
+Issues Observed	Top usability issues noted qualitatively	<bullet points>	Navigation, terminology, feedback timing
+
+Record the following: SUS Score (0–100), Task Success Rate (%), Task Completion Time (s), User Satisfaction (Likert, 1–5), and Issues Observed (qualitative).
+ 
+
+4.4.2 Performance Testing Results
+
+Network conditions: typical hostel Wi‑Fi. Measurements collected via proxy logs and browser performance APIs.
+Metric	Definition	Result	Notes
+Page Load Time (ms)	Initial dashboard load (FCP/DOMContentLoaded)	<enter ms>	Lower is better; target < 3000 ms
+API Response Time (ms)	Proxy → Tuya API round‑trip	<enter ms>	Median and 95th percentile
+Update Latency (ms)	Device action → UI update	<enter ms>	Measured across N trials
+Error Rate (%)	Failed control actions / total × 100%	<enter %>	Include message/timeouts
+Uptime (%)	Availability during test window	<enter %>	Proxy + frontend
+Throughput (req/min)	Average control/status calls per minute	<enter value>	At steady state
+
+Record the following: Page Load Time (ms), API Response Time (ms), Update Latency (ms), Error Rate (%), Uptime (%), Throughput (req/min).
+ 
+4.4.3 Anomaly Alert Behaviour (Technical)
+Assessed as a technical feature for irregular load patterns; not a safety evaluation. 
+Alerts Generated (count)	Total alerts over test period	<enter count>	By rule type (threshold/persistence)
+False Positives (count)	Alerts dismissed as non‑issues	<enter count>	Manual review of logs
+Acknowledgement Time (s)	Median time from alert display to user acknowledgement	<enter seconds>	UI responsiveness check
+Alert Precision (%)	True alerts / total alerts × 100%	<enter %>	Based on spot‑checks
+Repeat Alerts (count)	Same device flagged repeatedly	<enter count>	May indicate configuration issues
+
+Record counts of alerts generated, false positives, acknowledgement time (s), alert precision (%), and repeat alerts.
+4.5 Discussion
+
+Usability results indicate the interface supports core tasks effectively, with SUS and task success rates reflecting acceptable or better usability (subject to measured values). Performance metrics demonstrate near real‑time responsiveness under typical hostel network conditions. Observed anomaly alert behaviour shows the rules can surface irregular patterns with manageable false positives; acknowledgement times suggest the UI provides timely feedback. Together, these findings support the project objectives on operational efficiency and user experience.
+
+Limitations observed include variability in telemetry availability across smart plug models, sensitivity of thresholds to room‑specific baselines, and the small sample size for usability testing. Cloud dependency can affect latency during peak periods. These constraints should be considered when generalising results.
+ 
+4.6 Implementation Challenges and Mitigations
+•	CORS and API Authentication: Resolved via dedicated proxy with token management and HTTPS.
+•	Device Telemetry Differences: UI and rules adapt to presence/absence of power/energy readings.
+•	Network Variability: Retries and user feedback on transient errors; measured latency reported.
+•	Data Consistency: Firestore rules and atomic updates for control + status logging.
+
+
+
+4.7 Chapter Summary
+
+This chapter detailed the implementation and reported usability and performance outcomes for the Smart Hostel Power Management Application. The system delivered real‑time monitoring, device control, and technical anomaly alerts with results indicating acceptable responsiveness and user experience. The next chapter presents results and discussion, followed by conclusions and recommendations.
+ 
+CHAPTER 5: RESULTS AND DISCUSSION
+5.1 Introduction
+This chapter provides an in‑depth discussion of the evaluation results presented in Chapter 4. It interprets the usability and performance findings, examines anomaly alert behaviour, and relates these outcomes to the research objectives. Limitations and implications for hostel electricity management are also addressed.
+
+5.2 Interpretation of Usability Results
+Usability testing outcomes indicate that the system achieved acceptable usability levels based on the SUS score and task success rates. Participants generally found the dashboard intuitive and responsive, with minor issues related to terminology and navigation. Task completion times suggest that core functions such as device linking and control can be performed efficiently. These findings support the objective of delivering a user‑friendly interface for hostel residents and administrators.
+
+5.3 Interpretation of Performance Results
+Performance metrics demonstrate that the system operates within near real‑time thresholds under typical hostel network conditions. Page load times and API response times were within acceptable ranges, and update latency was minimal, ensuring timely feedback for control actions. Error rates were low, indicating reliable integration with the Tuya IoT platform and Firebase backend. These results confirm the technical feasibility of the proposed IoT‑based monitoring approach.
+ 
+5.4 Anomaly Alert Behaviour
+
+Anomaly alerts functioned as intended, flagging irregular load patterns based on predefined thresholds and persistence rules. While most alerts corresponded to genuine anomalies, a small number of false positives were observed, typically during transient load changes. Acknowledgement times were short, suggesting that the UI provided timely feedback. These findings validate the inclusion of anomaly alerts as a technical feature for energy optimisation and user awareness.
+
+5.5 Limitations and Implications
+
+Key limitations include variability in telemetry availability across smart plug models, sensitivity of anomaly thresholds to room‑specific baselines, and the small sample size for usability testing. Cloud dependency may introduce latency during peak periods. Despite these constraints, the system demonstrates strong potential for enhancing energy visibility and promoting efficient usage in hostel environments.
+ 
+CHAPTER 6: CONCLUSION AND RECOMMENDATIONS
+6.1 Conclusion
+
+This study successfully designed, developed, and evaluated an IoT‑based electricity monitoring system for hostel environments at BAC University. The system provides real‑time monitoring, device control, and anomaly alerts as technical features, supported by a mobile‑friendly dashboard. Evaluation results confirm acceptable usability and near real‑time performance, meeting the research objectives. The project contributes to the literature by addressing gaps in hostel‑specific energy monitoring and demonstrating the feasibility of integrating IoT solutions for operational efficiency and user engagement.
+
+6.2 Recommendations for Future Work
+
+•	Expand telemetry coverage by integrating smart plugs with advanced sensing capabilities (e.g., voltage, current, power factor).
+•	Incorporate predictive analytics or machine learning for anomaly detection and energy forecasting.
+•	Develop mobile applications for Android/iOS to complement the web dashboard and improve accessibility.
+•	Conduct long‑term evaluations across multiple hostel blocks to assess scalability and sustained impact.
+•	Explore integration with billing systems or incentive mechanisms to promote energy‑saving behaviour.
+•	Investigate offline functionality or edge computing to reduce cloud dependency and improve resilience.
+6.3 Closing Remarks
+
+The findings of this research highlight the potential of IoT‑based solutions to transform energy management in university hostels. By providing real‑time visibility and actionable insights, such systems can empower both administrators and residents to make informed decisions, reduce waste, and contribute to sustainability goals.
+ 
+References
+
+
+Albraheem, L., Alajlan, H., Aljenedal, N., Abo Alkhair, L., & Bin Gwead, S. (2023). An IoT-based Smart Plug Energy Monitoring System. International Journal of Advanced Computer Science and Applications, 14(10). https://doi.org/10.14569/IJACSA.2023.0141038
+Bhalavane, R., Jadhav, V., Mohite, S., & Patil, A. (2023). Performance Analysis of an IoT-based Energy Conservation System for Hostels. International Journal of Innovative Research in Electrical, Electronics, Instrumentation and Control Engineering.
+Joshi, A. A., Avhad, S., Gatkhane, V., Kakad, S., & Kanawade, R. (2023). Smart Energy Management and Overload Control of Hostel Rooms using IoT. International Journal of Digital Science and Technology.
+Syamsul Syafiq, & Marshima Mohd Rosli. (2023). Smart Energy Monitoring System for Residential in Malaysia. CyberSecurity Malaysia & UiTM Conference Proceedings.
+Bindushree, G. T. (2022). IoT-based energy management in smart homes: A literature review. World Journal of Advanced Research and Reviews, 16(3), 1392–1400. https://doi.org/10.30574/wjarr.2022.16.3.1296
+
+

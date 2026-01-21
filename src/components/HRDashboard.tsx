@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useApp } from "../lib/AppContext";
 import { Language } from "../lib/translations";
 import { Card } from "./ui/card";
@@ -7,6 +7,9 @@ import { Button } from "./ui/button";
 import { Label } from "./ui/label";
 import { Switch } from "./ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table";
+import { firebaseDeviceAPI } from "../lib/firebaseDeviceAPI";
+import { getAllBlocks } from "../lib/firebase";
+import { smartPlugAPI } from "../lib/smartPlugAPI";
 import { 
   LayoutDashboard, 
   FileText, 
@@ -35,7 +38,9 @@ import {
   Search,
   Eye,
   Trash2,
-  BarChart3
+  BarChart3,
+  Activity,
+  DollarSign
 } from "lucide-react";
 import { toast } from "sonner@2.0.3";
 import {
@@ -98,6 +103,13 @@ export function HRDashboard({ onBack, onLogout }: HRDashboardProps) {
   const { t, isDarkMode, userEmail, toggleDarkMode, language, setLanguage } = useApp();
   const [activeTab, setActiveTab] = useState<TabType>('dashboard');
   
+  // Firebase data state
+  const [rooms, setRooms] = useState<any[]>([]);
+  const [devices, setDevices] = useState<any[]>([]);
+  const [maintenanceReports, setMaintenanceReports] = useState<any[]>([]);
+  const [blocks, setBlocks] = useState<any[]>([]);
+  const [isLoadingData, setIsLoadingData] = useState(true);
+  
   // Report filters
   const [reportType, setReportType] = useState('all');
   const [selectedRoom, setSelectedRoom] = useState('');
@@ -127,107 +139,298 @@ export function HRDashboard({ onBack, onLogout }: HRDashboardProps) {
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
 
-  // Stats data
+  // Load data from Firebase
+  useEffect(() => {
+    const loadData = async (shouldSaveToFirebase = false) => {
+      try {
+        setIsLoadingData(true);
+        console.log('📊 HR Dashboard: Loading data from Firebase...');
+        
+        const [roomsData, devicesData, reportsData, blocksData] = await Promise.all([
+          firebaseDeviceAPI.getRooms(),
+          firebaseDeviceAPI.getDevices(),
+          firebaseDeviceAPI.getMaintenanceReports(),
+          getAllBlocks().catch(() => [])
+        ]);
+        
+        // Fetch real-time power data from Tuya for each device
+        console.log('⚡ HR Dashboard: Fetching real-time power data from Tuya...');
+        const roomsWithTuyaData = await Promise.all(roomsData.map(async (room) => {
+          if (room.deviceId) {
+            try {
+              const tuyaStatus = await smartPlugAPI.getDeviceStatus(room.deviceId);
+              if (tuyaStatus) {
+                console.log(`🔍 Raw Tuya data for ${room.number}:`, {
+                  rawPower: tuyaStatus.currentPower,
+                  voltage: tuyaStatus.voltage,
+                  current: tuyaStatus.current
+                });
+                
+                // Update room with real Tuya power data
+                // Note: cur_power format varies by device - some are in W, some in 0.1W
+                // If showing 850W when expecting ~85W, Tuya is already returning watts
+                const powerInWatts = tuyaStatus.currentPower; // Try without division first
+                const powerInKw = powerInWatts / 1000;
+                
+                // Save power reading to Firebase only every 1 hour
+                if (shouldSaveToFirebase) {
+                  try {
+                    await firebaseDeviceAPI.savePowerReading({
+                      deviceId: room.deviceId,
+                      timestamp: new Date(),
+                      power: powerInWatts,
+                      voltage: tuyaStatus.voltage / 10, // Convert from 0.1V units
+                      current: tuyaStatus.current, // Already in mA
+                      energy: tuyaStatus.totalEnergy / 100 // Convert from 0.01kWh units
+                    });
+                    
+                    // Update room's current usage in Firebase
+                    await firebaseDeviceAPI.updateRoomStatus(room.id, {
+                      currentUsage: powerInKw,
+                      percentage: Math.min(Math.round((powerInWatts / 2000) * 100), 100) // Assuming 2000W max
+                    });
+                    
+                    console.log(`💾 Saved Tuya data for room ${room.number}: ${powerInKw.toFixed(3)} kW`);
+                  } catch (saveError) {
+                    console.warn(`⚠️ Failed to save Tuya data for room ${room.number}:`, saveError);
+                  }
+                }
+                
+                return {
+                  ...room,
+                  currentUsage: powerInKw,
+                  powerState: tuyaStatus.powerState,
+                  online: tuyaStatus.online
+                };
+              }
+            } catch (error) {
+              console.warn(`⚠️ Failed to get Tuya data for room ${room.number}:`, error);
+            }
+          }
+          return room;
+        }));
+        
+        setRooms(roomsWithTuyaData);
+        setDevices(devicesData);
+        setMaintenanceReports(reportsData);
+        setBlocks(blocksData);
+        
+        console.log('✅ HR Dashboard: Data loaded successfully');
+        console.log('📊 Rooms:', roomsWithTuyaData.length, 'Devices:', devicesData.length, 'Reports:', reportsData.length);
+        console.log('⚡ Total power usage:', roomsWithTuyaData.reduce((sum, r) => sum + (r.currentUsage || 0), 0).toFixed(3), 'kW');
+      } catch (error) {
+        console.error('❌ HR Dashboard: Error loading data:', error);
+      } finally {
+        setIsLoadingData(false);
+      }
+    };
+    
+    // Initial load with Firebase save
+    loadData(true);
+    
+    // Refresh data display every 60 seconds (without saving to Firebase)
+    const displayInterval = setInterval(() => loadData(false), 60000);
+    
+    // Save to Firebase every 1 hour (3600000 ms)
+    const saveInterval = setInterval(() => {
+      console.log('🕐 1-hour interval: Saving Tuya data to Firebase...');
+      loadData(true);
+    }, 3600000);
+    
+    return () => {
+      clearInterval(displayInterval);
+      clearInterval(saveInterval);
+    };
+  }, []);
+
+  // Calculate real stats from loaded data
   const stats = {
-    totalEnergy: 5420,
-    totalAlerts: 27,
-    highestUsageRoom: 'Room 315',
-    roomsUnderAlert: 5,
-    averageUsage: 542,
-    costEstimate: 2710,
+    totalEnergy: rooms.reduce((sum, room) => sum + (room.currentUsage || 0), 0),
+    totalAlerts: maintenanceReports.filter(r => r.priority === 'high' || r.priority === 'urgent').length,
+    highestUsageRoom: rooms.length > 0 
+      ? rooms.reduce((max, room) => room.currentUsage > (max.currentUsage || 0) ? room : max, rooms[0]).number 
+      : '--',
+    roomsUnderAlert: rooms.filter(r => r.status === 'warning' || r.status === 'alert').length,
+    averageUsage: rooms.length > 0 ? (rooms.reduce((sum, room) => sum + (room.currentUsage || 0), 0) / rooms.length) : 0,
+    costEstimate: rooms.reduce((sum, room) => sum + (room.currentUsage || 0), 0) * 0.218, // RM 0.218 per kWh
   };
 
-  // Daily usage trend data
-  const dailyUsageData = [
-    { day: 'Mon', usage: 850 },
-    { day: 'Tue', usage: 920 },
-    { day: 'Wed', usage: 780 },
-    { day: 'Thu', usage: 950 },
-    { day: 'Fri', usage: 890 },
-    { day: 'Sat', usage: 650 },
-    { day: 'Sun', usage: 580 },
-  ];
-
-  // Monthly consumption data
-  const monthlyConsumptionData = [
-    { month: 'Jan', consumption: 4200 },
-    { month: 'Feb', consumption: 4500 },
-    { month: 'Mar', consumption: 4100 },
-    { month: 'Apr', consumption: 4800 },
-    { month: 'May', consumption: 5200 },
-    { month: 'Jun', consumption: 5420 },
-  ];
-
-  // Hourly consumption pattern
-  const hourlyPatternData = [
-    { hour: '0-6h', usage: 120 },
-    { hour: '6-12h', usage: 480 },
-    { hour: '12-18h', usage: 890 },
-    { hour: '18-24h', usage: 620 },
-  ];
-
-  // Block comparison data
-  const blockComparisonData = [
-    { block: 'Block A', usage: 1280, alerts: 8 },
-    { block: 'Block B', usage: 1450, alerts: 12 },
-    { block: 'Block C', usage: 980, alerts: 5 },
-    { block: 'Block D', usage: 1710, alerts: 15 },
-  ];
-
-  // Top 5 high usage rooms
-  const topRoomsData = [
-    { room: 'Room 315', usage: 285, block: 'Block C' },
-    { room: 'Room 202', usage: 265, block: 'Block B' },
-    { room: 'Room 418', usage: 242, block: 'Block D' },
-    { room: 'Room 105', usage: 228, block: 'Block A' },
-    { room: 'Room 307', usage: 215, block: 'Block C' },
-  ];
-
-  // Room status distribution for pie chart
-  const statusDistributionData = [
-    { name: 'Normal', value: 75, color: '#10B981' },
-    { name: 'Warning', value: 18, color: '#F59E0B' },
-    { name: 'Critical', value: 7, color: '#EF4444' },
-  ];
-
-  // Report generation logs
-  const [reportLogs, setReportLogs] = useState<ReportLog[]>([
-    { id: '1', timestamp: '10:10 AM - Oct 28', generatedBy: 'HR Chen', reportType: 'Monthly Report (All Rooms)', dateRange: 'Oct 1-31', status: 'success' },
-    { id: '2', timestamp: '2:30 PM - Oct 27', generatedBy: 'HR Sarah', reportType: 'Block B Report', dateRange: 'Oct 20-27', status: 'success' },
-    { id: '3', timestamp: '11:45 AM - Oct 26', generatedBy: 'HR Chen', reportType: 'Room 315 Report', dateRange: 'Oct 1-26', status: 'success' },
-    { id: '4', timestamp: '4:15 PM - Oct 25', generatedBy: 'HR01', reportType: 'Weekly Summary', dateRange: 'Oct 18-25', status: 'success' },
-    { id: '5', timestamp: '9:30 AM - Oct 24', generatedBy: 'HR Sarah', reportType: 'Block A Report', dateRange: 'Oct 1-24', status: 'pending' },
-  ]);
-
-  // Sample report data generator
-  const generateReportData = (): RoomUsageData[] => {
-    const baseData: RoomUsageData[] = [
-      { room: 'Room 315', period: 'Oct 2024', usage: 285, alerts: 5, status: 'critical' },
-      { room: 'Room 202', period: 'Oct 2024', usage: 265, alerts: 3, status: 'warning' },
-      { room: 'Room 418', period: 'Oct 2024', usage: 242, alerts: 2, status: 'warning' },
-      { room: 'Room 105', period: 'Oct 2024', usage: 228, alerts: 1, status: 'normal' },
-      { room: 'Room 307', period: 'Oct 2024', usage: 215, alerts: 0, status: 'normal' },
-      { room: 'Room 401', period: 'Oct 2024', usage: 198, alerts: 0, status: 'normal' },
-      { room: 'Room 112', period: 'Oct 2024', usage: 187, alerts: 1, status: 'normal' },
-      { room: 'Room 503', period: 'Oct 2024', usage: 175, alerts: 0, status: 'normal' },
-    ];
-
-    // Filter based on report type
-    if (reportType === 'room' && selectedRoom) {
-      return baseData.filter(d => d.room === selectedRoom);
-    } else if (reportType === 'block' && selectedBlock) {
-      // Filter rooms by block (simplified logic)
-      const blockRooms = {
-        'A': ['Room 105', 'Room 112'],
-        'B': ['Room 202'],
-        'C': ['Room 315', 'Room 307'],
-        'D': ['Room 418', 'Room 401', 'Room 503'],
-      };
-      const rooms = blockRooms[selectedBlock as keyof typeof blockRooms] || [];
-      return baseData.filter(d => rooms.includes(d.room));
+  // Generate daily usage data (last 7 days)
+  const dailyUsageData: { day: string; usage: number }[] = (() => {
+    const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    const data = [];
+    const now = new Date();
+    const totalUsage = rooms.reduce((sum, room) => sum + (room.currentUsage || 0), 0);
+    
+    // If no usage data, return empty array to hide chart
+    if (totalUsage === 0) {
+      console.log('⚠️ No room usage data available for daily chart');
+      return [];
     }
     
-    return baseData;
+    for (let i = 6; i >= 0; i--) {
+      const date = new Date(now);
+      date.setDate(date.getDate() - i);
+      const dayName = days[date.getDay()];
+      
+      // Simulate varying usage patterns based on day of week
+      let multiplier = 1.0;
+      const dayOfWeek = date.getDay();
+      if (dayOfWeek === 0 || dayOfWeek === 6) {
+        multiplier = 0.7; // Lower on weekends
+      } else if (dayOfWeek >= 1 && dayOfWeek <= 5) {
+        multiplier = 0.9 + (Math.random() * 0.3); // Weekdays vary 0.9-1.2x
+      }
+      
+      const usage = (totalUsage / 7) * multiplier;
+      data.push({ day: dayName, usage: Math.round(usage * 100) / 100 });
+    }
+    
+    return data;
+  })();
+
+  // Generate monthly consumption data (last 6 months)
+  const monthlyConsumptionData: { month: string; consumption: number }[] = (() => {
+    const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const data = [];
+    const now = new Date();
+    
+    for (let i = 5; i >= 0; i--) {
+      const date = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      const monthName = monthNames[date.getMonth()];
+      
+      // Calculate consumption based on maintenance reports in that month
+      const monthReports = maintenanceReports.filter(report => {
+        const reportDate = report.reportedAt.toDate();
+        return reportDate.getMonth() === date.getMonth() && 
+               reportDate.getFullYear() === date.getFullYear();
+      });
+      
+      const consumption = rooms.reduce((sum, room) => sum + (room.currentUsage || 0), 0) * (30 / 6);
+      data.push({ month: monthName, consumption: Math.round(consumption * 100) / 100 });
+    }
+    
+    return data;
+  })();
+
+  // Generate hourly pattern data (24 hours)
+  const hourlyPatternData: { hour: string; usage: number }[] = (() => {
+    const data = [];
+    const baseUsage = rooms.reduce((sum, room) => sum + (room.currentUsage || 0), 0) / 24;
+    
+    for (let hour = 0; hour < 24; hour++) {
+      // Peak hours: 7-9am and 6-10pm have higher usage
+      let multiplier = 1.0;
+      if ((hour >= 7 && hour <= 9) || (hour >= 18 && hour <= 22)) {
+        multiplier = 1.5;
+      } else if (hour >= 1 && hour <= 5) {
+        multiplier = 0.4; // Low usage at night
+      }
+      
+      data.push({
+        hour: hour.toString().padStart(2, '0') + ':00',
+        usage: Math.round(baseUsage * multiplier * 100) / 100
+      });
+    }
+    
+    return data;
+  })();
+
+  // Generate block comparison data
+  const blockComparisonData: { block: string; usage: number; alerts: number }[] = (() => {
+    return blocks.map(block => {
+      const blockRooms = rooms.filter(room => {
+        const roomBlock = room.number.match(/[A-Z]/)?.[0];
+        const blockLetter = block.name.match(/[A-Z]/)?.[0];
+        return roomBlock === blockLetter;
+      });
+      
+      const blockReports = maintenanceReports.filter(report => {
+        const reportBlock = report.roomNumber?.match(/[A-Z]/)?.[0];
+        const blockLetter = block.name.match(/[A-Z]/)?.[0];
+        return reportBlock === blockLetter;
+      });
+      
+      return {
+        block: block.name.split(' ').pop() || block.name,
+        usage: blockRooms.reduce((sum, room) => sum + (room.currentUsage || 0), 0),
+        alerts: blockReports.length
+      };
+    }).filter(b => b.usage > 0 || b.alerts > 0);
+  })();
+
+  // Generate top rooms data (top 5 by usage)
+  const topRoomsData: { room: string; usage: number; block: string }[] = (() => {
+    return rooms
+      .map(room => ({
+        room: room.number,
+        usage: room.currentUsage || 0,
+        block: room.number.match(/[A-Z]/)?.[0] || 'N/A'
+      }))
+      .sort((a, b) => b.usage - a.usage)
+      .slice(0, 5);
+  })();
+
+  // Generate status distribution data
+  const statusDistributionData: { name: string; value: number; color: string }[] = (() => {
+    const normalCount = rooms.filter(r => r.status === 'normal' || !r.status).length;
+    const warningCount = rooms.filter(r => r.status === 'warning').length;
+    const alertCount = rooms.filter(r => r.status === 'alert').length;
+    
+    const data = [];
+    if (normalCount > 0) data.push({ name: 'Normal', value: normalCount, color: '#10B981' });
+    if (warningCount > 0) data.push({ name: 'Warning', value: warningCount, color: '#F59E0B' });
+    if (alertCount > 0) data.push({ name: 'Alert', value: alertCount, color: '#EF4444' });
+    
+    return data;
+  })();
+
+  // Stats data - placeholder values until real data integration
+  const statsPlaceholder = {
+    totalEnergy: 0,
+    totalAlerts: 0,
+    highestUsageRoom: '--',
+    roomsUnderAlert: 0,
+    averageUsage: 0,
+    costEstimate: 0,
+  };
+
+  // Empty report logs - ready for real report generation tracking
+  const [reportLogs, setReportLogs] = useState<ReportLog[]>([]);
+
+  // Report data generator - returns empty array until real data is available
+  const generateReportData = (): RoomUsageData[] => {
+    // Generate report based on filters
+    let filteredRooms = [...rooms];
+    
+    // Filter by room
+    if (reportType === 'room' && selectedRoom) {
+      filteredRooms = filteredRooms.filter(r => r.number === selectedRoom);
+    }
+    
+    // Filter by block
+    if (reportType === 'block' && selectedBlock) {
+      filteredRooms = filteredRooms.filter(r => {
+        const roomBlock = r.number.match(/[A-Z]/)?.[0];
+        const targetBlock = selectedBlock.match(/[A-Z]/)?.[0];
+        return roomBlock === targetBlock;
+      });
+    }
+    
+    // Convert to report format
+    return filteredRooms.map(room => {
+      const roomReports = maintenanceReports.filter(report => 
+        report.roomNumber === room.number
+      );
+      
+      return {
+        room: room.number,
+        period: `${startDate} to ${endDate}`,
+        usage: room.currentUsage || 0,
+        alerts: roomReports.length,
+        status: room.status || 'normal'
+      };
+    });
   };
 
   // ========== PROFILE AND PASSWORD FUNCTIONS ==========
@@ -449,72 +652,109 @@ ${currentReport.data.map(d => `${d.room}: ${d.usage} kWh, ${d.alerts} alerts, St
         )}
       </div>
 
-      {/* Summary Cards */}
-      <div className="px-6">
-        <div className="grid grid-cols-2 gap-4">
-          <Card className="p-4 bg-white dark:bg-[#2A2A2A] border-[#E0E0E0] dark:border-gray-700">
-            <div className="flex items-center gap-3 mb-2">
-              <div className="p-2 bg-[#08796B]/10 dark:bg-[#08796B]/20 rounded-xl">
-                <Zap className="w-5 h-5 text-[#08796B] dark:text-[#B2DFB8]" />
-              </div>
-            </div>
-            <p className="text-2xl text-[#263238] dark:text-white mb-1">{stats.totalEnergy}</p>
-            <p className="text-xs text-gray-600 dark:text-gray-400">{t('totalEnergyUsed')} ({t('kwhUnit')})</p>
-          </Card>
-
-          <Card className="p-4 bg-white dark:bg-[#2A2A2A] border-[#E0E0E0] dark:border-gray-700">
-            <div className="flex items-center gap-3 mb-2">
-              <div className="p-2 bg-red-500/10 dark:bg-red-500/20 rounded-xl">
-                <AlertCircle className="w-5 h-5 text-red-600 dark:text-red-400" />
-              </div>
-            </div>
-            <p className="text-2xl text-[#263238] dark:text-white mb-1">{stats.totalAlerts}</p>
-            <p className="text-xs text-gray-600 dark:text-gray-400">{t('totalAlertsThisMonth')}</p>
-          </Card>
-
-          <Card className="p-4 bg-white dark:bg-[#2A2A2A] border-[#E0E0E0] dark:border-gray-700">
-            <div className="flex items-center gap-3 mb-2">
-              <div className="p-2 bg-orange-500/10 dark:bg-orange-500/20 rounded-xl">
-                <TrendingUp className="w-5 h-5 text-orange-600 dark:text-orange-400" />
-              </div>
-            </div>
-            <p className="text-lg text-[#263238] dark:text-white mb-1">{stats.highestUsageRoom}</p>
-            <p className="text-xs text-gray-600 dark:text-gray-400">Highest Usage Room</p>
-          </Card>
-
-          <Card className="p-4 bg-white dark:bg-[#2A2A2A] border-[#E0E0E0] dark:border-gray-700">
-            <div className="flex items-center gap-3 mb-2">
-              <div className="p-2 bg-purple-500/10 dark:bg-purple-500/20 rounded-xl">
-                <AlertTriangle className="w-5 h-5 text-purple-600 dark:text-purple-400" />
-              </div>
-            </div>
-            <p className="text-2xl text-[#263238] dark:text-white mb-1">{stats.roomsUnderAlert}</p>
-            <p className="text-xs text-gray-600 dark:text-gray-400">Rooms Under Alert</p>
-          </Card>
+      {/* Loading State */}
+      {isLoadingData ? (
+        <div className="px-6 flex justify-center items-center py-12">
+          <div className="text-center">
+            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-[#08796B] mx-auto mb-4"></div>
+            <p className="text-gray-600 dark:text-gray-400">Loading dashboard data...</p>
+          </div>
         </div>
-      </div>
+      ) : (
+        <>
+          {/* Summary Cards */}
+          <div className="px-6">
+            <div className="grid grid-cols-2 gap-4">
+              <Card className="p-4 bg-white dark:bg-[#2A2A2A] border-[#E0E0E0] dark:border-gray-700">
+                <div className="flex items-center gap-3 mb-2">
+                  <div className="p-2 bg-[#08796B]/10 dark:bg-[#08796B]/20 rounded-xl">
+                    <Zap className="w-5 h-5 text-[#08796B] dark:text-[#B2DFB8]" />
+                  </div>
+                </div>
+                <p className="text-2xl text-[#263238] dark:text-white mb-1">{Math.round(stats.totalEnergy * 100) / 100}</p>
+                <p className="text-xs text-gray-600 dark:text-gray-400">{t('totalEnergyUsed')} ({t('kwhUnit')})</p>
+              </Card>
+
+              <Card className="p-4 bg-white dark:bg-[#2A2A2A] border-[#E0E0E0] dark:border-gray-700">
+                <div className="flex items-center gap-3 mb-2">
+                  <div className="p-2 bg-red-500/10 dark:bg-red-500/20 rounded-xl">
+                    <AlertCircle className="w-5 h-5 text-red-600 dark:text-red-400" />
+                  </div>
+                </div>
+                <p className="text-2xl text-[#263238] dark:text-white mb-1">{stats.totalAlerts}</p>
+                <p className="text-xs text-gray-600 dark:text-gray-400">{t('totalAlertsThisMonth')}</p>
+              </Card>
+
+              <Card className="p-4 bg-white dark:bg-[#2A2A2A] border-[#E0E0E0] dark:border-gray-700">
+                <div className="flex items-center gap-3 mb-2">
+                  <div className="p-2 bg-orange-500/10 dark:bg-orange-500/20 rounded-xl">
+                    <TrendingUp className="w-5 h-5 text-orange-600 dark:text-orange-400" />
+                  </div>
+                </div>
+                <p className="text-lg text-[#263238] dark:text-white mb-1">{stats.highestUsageRoom || 'N/A'}</p>
+                <p className="text-xs text-gray-600 dark:text-gray-400">Highest Usage Room</p>
+              </Card>
+
+              <Card className="p-4 bg-white dark:bg-[#2A2A2A] border-[#E0E0E0] dark:border-gray-700">
+                <div className="flex items-center gap-3 mb-2">
+                  <div className="p-2 bg-purple-500/10 dark:bg-purple-500/20 rounded-xl">
+                    <AlertTriangle className="w-5 h-5 text-purple-600 dark:text-purple-400" />
+                  </div>
+                </div>
+                <p className="text-2xl text-[#263238] dark:text-white mb-1">{stats.roomsUnderAlert}</p>
+                <p className="text-xs text-gray-600 dark:text-gray-400">Rooms Under Alert</p>
+              </Card>
+            </div>
+
+            {/* Additional Stats Row */}
+            <div className="grid grid-cols-2 gap-4 mt-4">
+              <Card className="p-4 bg-white dark:bg-[#2A2A2A] border-[#E0E0E0] dark:border-gray-700">
+                <div className="flex items-center gap-3 mb-2">
+                  <div className="p-2 bg-blue-500/10 dark:bg-blue-500/20 rounded-xl">
+                    <Activity className="w-5 h-5 text-blue-600 dark:text-blue-400" />
+                  </div>
+                </div>
+                <p className="text-2xl text-[#263238] dark:text-white mb-1">{Math.round(stats.averageUsage * 100) / 100}</p>
+                <p className="text-xs text-gray-600 dark:text-gray-400">Avg Usage per Room (kWh)</p>
+              </Card>
+
+              <Card className="p-4 bg-white dark:bg-[#2A2A2A] border-[#E0E0E0] dark:border-gray-700">
+                <div className="flex items-center gap-3 mb-2">
+                  <div className="p-2 bg-green-500/10 dark:bg-green-500/20 rounded-xl">
+                    <DollarSign className="w-5 h-5 text-green-600 dark:text-green-400" />
+                  </div>
+                </div>
+                <p className="text-2xl text-[#263238] dark:text-white mb-1">RM {Math.round(stats.costEstimate * 100) / 100}</p>
+                <p className="text-xs text-gray-600 dark:text-gray-400">Estimated Cost</p>
+              </Card>
+            </div>
+          </div>
+        </>
+      )}
 
       {/* Daily Usage Chart */}
-      <div className="px-6">
-        <Card className="p-5 bg-white dark:bg-[#2A2A2A] border-[#E0E0E0] dark:border-gray-700">
-          <h3 className="text-[#263238] dark:text-white mb-4">Power Usage Trend (This Week)</h3>
-          <ResponsiveContainer width="100%" height={180}>
-            <LineChart data={dailyUsageData}>
-              <CartesianGrid strokeDasharray="3 3" stroke={isDarkMode ? '#444' : '#E0E0E0'} />
-              <XAxis dataKey="day" stroke={isDarkMode ? '#999' : '#666'} />
-              <YAxis stroke={isDarkMode ? '#999' : '#666'} />
-              <Tooltip 
-                contentStyle={{ 
-                  backgroundColor: isDarkMode ? '#2A2A2A' : '#fff',
-                  border: `1px solid ${isDarkMode ? '#444' : '#E0E0E0'}`,
-                  borderRadius: '8px'
-                }}
-              />
-              <Line type="monotone" dataKey="usage" stroke="#08796B" strokeWidth={2} dot={{ fill: '#08796B', r: 4 }} />
-            </LineChart>
-          </ResponsiveContainer>
-        </Card>
-      </div>
+      {!isLoadingData && dailyUsageData.length > 0 && (
+        <div className="px-6">
+          <Card className="p-5 bg-white dark:bg-[#2A2A2A] border-[#E0E0E0] dark:border-gray-700">
+            <h3 className="text-[#263238] dark:text-white mb-4">Power Usage Trend (This Week)</h3>
+            <ResponsiveContainer width="100%" height={180}>
+              <LineChart data={dailyUsageData}>
+                <CartesianGrid strokeDasharray="3 3" stroke={isDarkMode ? '#444' : '#E0E0E0'} />
+                <XAxis dataKey="day" stroke={isDarkMode ? '#999' : '#666'} />
+                <YAxis stroke={isDarkMode ? '#999' : '#666'} />
+                <Tooltip 
+                  contentStyle={{ 
+                    backgroundColor: isDarkMode ? '#2A2A2A' : '#fff',
+                    border: `1px solid ${isDarkMode ? '#444' : '#E0E0E0'}`,
+                    borderRadius: '8px'
+                  }}
+                />
+                <Line type="monotone" dataKey="usage" stroke="#08796B" strokeWidth={2} dot={{ fill: '#08796B', r: 4 }} />
+              </LineChart>
+            </ResponsiveContainer>
+          </Card>
+        </div>
+      )}
 
       {/* Quick Actions */}
       <div className="px-6">
@@ -876,11 +1116,11 @@ ${currentReport.data.map(d => `${d.room}: ${d.usage} kWh, ${d.alerts} alerts, St
       {/* Hourly Pattern */}
       <div className="px-6">
         <Card className="p-5 bg-white dark:bg-[#2A2A2A] border-[#E0E0E0] dark:border-gray-700">
-          <h3 className="text-[#263238] dark:text-white mb-4">Daily Usage Pattern</h3>
+          <h3 className="text-[#263238] dark:text-white mb-4">Hourly Usage Pattern (24 Hours)</h3>
           <ResponsiveContainer width="100%" height={180}>
             <BarChart data={hourlyPatternData}>
               <CartesianGrid strokeDasharray="3 3" stroke={isDarkMode ? '#444' : '#E0E0E0'} />
-              <XAxis dataKey="hour" stroke={isDarkMode ? '#999' : '#666'} />
+              <XAxis dataKey="hour" stroke={isDarkMode ? '#999' : '#666'} tick={{ fontSize: 10 }} />
               <YAxis stroke={isDarkMode ? '#999' : '#666'} />
               <Tooltip 
                 contentStyle={{ 

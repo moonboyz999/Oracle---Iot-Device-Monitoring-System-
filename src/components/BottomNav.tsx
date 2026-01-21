@@ -18,8 +18,8 @@ export function BottomNav({ activeScreen, onNavigate, alertCount = 0 }: BottomNa
   ];
 
   return (
-    <nav className="fixed bottom-0 left-0 right-0 bg-card border-t border-border px-6 py-3 shadow-lg max-w-[480px] mx-auto">
-      <div className="flex items-center justify-around">
+    <nav className="fixed bottom-0 left-0 right-0 bg-card border-t border-border px-4 sm:px-6 py-2 sm:py-3 shadow-lg flex justify-center">
+      <div className="w-full sm:max-w-[600px] md:max-w-[768px] lg:max-w-[1024px] xl:max-w-[1280px] flex items-center justify-around">
         {navItems.map((item) => {
           const Icon = item.icon;
           const isActive = activeScreen === item.id;

@@ -1,0 +1,27 @@
+# Alignment Checklist (Thesis ↔ Project)
+
+## Remove or Reframe (Overclaims vs. current build)
+- Abstract: remove claims of "real-time telemetry display", "usage summaries", "customizable alert rules" – these are not implemented.
+- Ch3 3.5.2 Database Schema: remove/mark as future work the Logs and Alerts collections (not implemented). Rename Devices→smart_devices to match code.
+- Ch3 3.8 Parameters/Calculations: move power/energy formulas, MA, z-score, anomaly rules to Future Work; not in code.
+- Ch4 4.2.5 Database & Collections: state only Users, smart_devices, Rooms (basic) exist; Logs/Alerts are planned.
+- Ch4 4.3 Prototype Features: reword to "UI prepared" for alerts, reports, analytics; only auth + device control + status are implemented.
+- Ch4 4.4.3 Anomaly Alert Behaviour: remove/replace with "alert UI not backed by detection logic; future work".
+- Ch5 5.4 Anomaly Alert Behaviour: discuss design intent only; note detection not built.
+- Tables 4.1–4.3: delete placeholders; only include metrics you actually measure. Drop Table 4.3 if no alerts.
+
+## Improve / Add to match reality
+- Document actual implemented features: auth + role-based access (admin/hr/warden), device link/unlink, ON/OFF control, status check, dashboards, admin user/device panels.
+- Update terminology: code uses role "warden" (not "user"); clarify in thesis or align code/roles.
+- Database section: describe current collections (Users, smart_devices, Rooms) and indexes actually used; mark Logs/Alerts as future.
+- Results: run real usability & performance tests; populate Table 4.1 (SUS, task success, time) and Table 4.2 (page load, API latency, update latency, error rate). Remove empty placeholders.
+- Architecture: keep 3-tier description; note proxy handles Tuya + CORS; mention Firebase Hosting + Cloud Functions if used.
+- Security: note secrets kept server-side; Firebase Auth in place; role checks in UI.
+- Limitations: add explicit limits—no power/energy telemetry in UI, no anomaly detection, no activity logs, reports show placeholder data, cloud/Tuya latency dependency, small pilot sample.
+- Future Work: implement Logs & Alerts collections; add MA/z-score anomaly detection; wire real telemetry into reports; expand telemetry (power, energy); larger-scale eval across blocks.
+
+## Optional quick code alignments (if time permits)
+- Implement Alerts collection + basic threshold rule to support thesis claims, or clearly mark alerts as future work.
+- Populate ReportsScreen with actual Firestore/Tuya data for daily/weekly kWh.
+- Add activity logging to a Logs collection when users control devices.
+- Align role naming (rename warden→user or update thesis wording).

@@ -1,7 +1,7 @@
 import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { User, onAuthStateChanged } from 'firebase/auth';
 import { doc, getDoc } from 'firebase/firestore';
-import { auth, db } from './firebase';
+import { auth, db, getUserAssignedRooms } from './firebase';
 import { Language, translations, TranslationKeys } from './translations';
 
 export type UserRole = 'admin' | 'hr' | 'warden';
@@ -17,8 +17,14 @@ interface AppContextType {
   setUserRole: (role: UserRole | null) => void;
   userEmail: string;
   setUserEmail: (email: string) => void;
+  userAssignedRooms: string[];
+  setUserAssignedRooms: (rooms: string[]) => void;
   isLoading: boolean;
   isRoleLoading: boolean;
+  notifications: boolean;
+  setNotifications: (enabled: boolean) => void;
+  criticalOnly: boolean;
+  setCriticalOnly: (enabled: boolean) => void;
 }
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
@@ -29,8 +35,30 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [userRole, setUserRole] = useState<UserRole | null>(null);
   const [userEmail, setUserEmail] = useState<string>('');
+  const [userAssignedRooms, setUserAssignedRooms] = useState<string[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isRoleLoading, setIsRoleLoading] = useState(false);
+  
+  // Notification preferences with localStorage persistence
+  const [notifications, setNotificationsState] = useState(() => {
+    const saved = localStorage.getItem('notifications');
+    return saved !== null ? saved === 'true' : true;
+  });
+  const [criticalOnly, setCriticalOnlyState] = useState(() => {
+    const saved = localStorage.getItem('criticalOnly');
+    return saved !== null ? saved === 'true' : false;
+  });
+
+  // Persist notification preferences
+  const setNotifications = (enabled: boolean) => {
+    setNotificationsState(enabled);
+    localStorage.setItem('notifications', String(enabled));
+  };
+
+  const setCriticalOnly = (enabled: boolean) => {
+    setCriticalOnlyState(enabled);
+    localStorage.setItem('criticalOnly', String(enabled));
+  };
 
   useEffect(() => {
     // Apply or remove dark class on document element
@@ -63,6 +91,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
             console.log('📄 Firestore document found:', userData);
             console.log('👑 User role from Firestore:', userData.role);
             setUserRole(userData.role || null);
+            
+            // Load user's assigned rooms
+            const assignedRooms = userData.assignedRooms || [];
+            console.log('🏠 User assigned rooms:', assignedRooms);
+            setUserAssignedRooms(assignedRooms);
           } else {
             console.log('❌ User document does not exist in Firestore');
             console.log('🔄 Determining role from email fallback...');
@@ -104,8 +137,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
           setIsRoleLoading(false); // End role loading
         }
       } else {
-        console.log('🚪 User logged out, clearing role');
+        console.log('🚪 User logged out, clearing role and assigned rooms');
         setUserRole(null);
+        setUserAssignedRooms([]);
         setIsRoleLoading(false);
       }
       
@@ -136,8 +170,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setUserRole,
       userEmail,
       setUserEmail,
+      userAssignedRooms,
+      setUserAssignedRooms,
       isLoading,
-      isRoleLoading
+      isRoleLoading,
+      notifications,
+      setNotifications,
+      criticalOnly,
+      setCriticalOnly
     }}>
       {children}
     </AppContext.Provider>

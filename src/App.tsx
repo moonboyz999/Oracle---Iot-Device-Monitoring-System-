@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, lazy, Suspense } from "react";
 import { AppProvider, useApp, UserRole } from "./lib/AppContext";
 import { signOut } from 'firebase/auth';
 import { auth } from './lib/firebase';
@@ -6,21 +6,30 @@ import { SplashScreen } from "./components/SplashScreen";
 import { RoleSplashScreen } from "./components/RoleSplashScreen";
 import { LoginScreen } from "./components/LoginScreen";
 import { RegisterScreen } from "./components/RegisterScreen";
-import { DashboardScreen } from "./components/DashboardScreen";
 import { RoomDetailsScreen } from "./components/RoomDetailsScreen";
 import { AlertsScreen } from "./components/AlertsScreen";
-import { ReportsScreen } from "./components/ReportsScreen";
 import { SettingsScreen } from "./components/SettingsScreen";
 import { EditProfileScreen } from "./components/EditProfileScreen";
 import { ChangePasswordScreen } from "./components/ChangePasswordScreen";
-import { AdminDashboard } from "./components/AdminDashboard";
-import { HRDashboard } from "./components/HRDashboard";
 import { LogoutSplashScreen } from "./components/LogoutSplashScreen";
+import SmartPlugController from "./components/SmartPlugController";
+import SmartPlugTest from "./components/SmartPlugTest";
 import { BottomNav } from "./components/BottomNav";
 import { Toaster } from "./components/ui/sonner";
+import { NotificationPrompt } from "./components/NotificationPrompt";
+import { NetworkStatus } from "./components/NetworkStatus";
 
-type Screen = "dashboard" | "alerts" | "reports" | "settings" | "roomDetails" | "editProfile" | "changePassword" | "adminDashboard" | "hrDashboard";
+const DashboardScreen = lazy(() => import("./components/DashboardScreen").then((m) => ({ default: m.DashboardScreen })));
+const ReportsScreen = lazy(() => import("./components/ReportsScreen").then((m) => ({ default: m.ReportsScreen })));
+const AdminDashboard = lazy(() => import("./components/AdminDashboard").then((m) => ({ default: m.AdminDashboard })));
+const HRDashboard = lazy(() => import("./components/HRDashboard").then((m) => ({ default: m.HRDashboard })));
+
+type Screen = "dashboard" | "alerts" | "reports" | "settings" | "roomDetails" | "editProfile" | "changePassword" | "adminDashboard" | "hrDashboard" | "smartPlug" | "smartPlugTest";
 type AuthScreen = "login" | "register";
+
+const ScreenFallback = ({ label }: { label: string }) => (
+  <div className="p-6 text-center text-muted-foreground">Loading {label}...</div>
+);
 
 function AppContent() {
   const { user, userRole, isLoading, isRoleLoading } = useApp();
@@ -29,6 +38,11 @@ function AppContent() {
   const [showLogoutSplash, setShowLogoutSplash] = useState(false);
   const [authScreen, setAuthScreen] = useState<AuthScreen>("login");
   const [activeScreen, setActiveScreen] = useState<Screen>("settings");
+  
+  // Debug activeScreen changes
+  useEffect(() => {
+    console.log('🔄 Active screen changed to:', activeScreen);
+  }, [activeScreen]);
   const [selectedRoomId, setSelectedRoomId] = useState<string | null>(null);
   const [hasShownRoleSplash, setHasShownRoleSplash] = useState(false);
   const [isAppReady, setIsAppReady] = useState(false);
@@ -101,9 +115,9 @@ function AppContent() {
     // Only auto-route if user is on an invalid screen for their role
     if (user && userRole && !showSplash && !isLoading && hasShownRoleSplash && !showRoleSplash) {
       const validScreensForRole = {
-        admin: ['adminDashboard', 'settings', 'editProfile', 'changePassword'],
-        hr: ['hrDashboard', 'settings', 'editProfile', 'changePassword'],
-        warden: ['dashboard', 'alerts', 'reports', 'settings', 'editProfile', 'changePassword', 'roomDetails']
+        admin: ['adminDashboard', 'settings', 'editProfile', 'changePassword', 'smartPlug', 'smartPlugTest', 'alerts', 'reports', 'roomDetails'],
+        hr: ['hrDashboard', 'settings', 'editProfile', 'changePassword', 'smartPlug', 'smartPlugTest', 'alerts', 'reports', 'roomDetails'],
+        warden: ['dashboard', 'alerts', 'reports', 'settings', 'editProfile', 'changePassword', 'roomDetails', 'smartPlug', 'smartPlugTest']
       };
       
       const validScreens = validScreensForRole[userRole] || [];
@@ -165,19 +179,25 @@ function AppContent() {
     setHasShownRoleSplash(true);
     setPendingRoleSplash(false);
     
-    // Route to appropriate dashboard based on role
-    if (userRole === 'admin') {
-      console.log('🔄 Routing admin to AdminDashboard');
-      setActiveScreen('adminDashboard');
-    } else if (userRole === 'hr') {
-      console.log('🔄 Routing HR to HRDashboard');
-      setActiveScreen('hrDashboard');
-    } else if (userRole === 'warden') {
-      console.log('🔄 Routing warden to Dashboard');
-      setActiveScreen('dashboard');
+    // Only route to dashboard if we're currently on settings (initial load)
+    // Don't override user navigation
+    if (activeScreen === 'settings') {
+      // Route to appropriate dashboard based on role
+      if (userRole === 'admin') {
+        console.log('🔄 Routing admin to AdminDashboard');
+        setActiveScreen('adminDashboard');
+      } else if (userRole === 'hr') {
+        console.log('🔄 Routing HR to HRDashboard');
+        setActiveScreen('hrDashboard');
+      } else if (userRole === 'warden') {
+        console.log('🔄 Routing warden to Dashboard');
+        setActiveScreen('dashboard');
+      } else {
+        console.log('⚠️ Unknown role, staying on settings');
+        // Keep on settings for unknown role
+      }
     } else {
-      console.log('⚠️ Unknown role, defaulting to settings');
-      setActiveScreen('settings');
+      console.log('🔄 Role splash complete, staying on current screen:', activeScreen);
     }
   };
 
@@ -336,14 +356,17 @@ function AppContent() {
 
   return (
     <div className="size-full bg-background flex items-center justify-center">
-      <div className="w-full max-w-[480px] h-full bg-card relative shadow-xl">
+      <NetworkStatus />
+      <div className="w-full sm:max-w-[600px] md:max-w-[768px] lg:max-w-[1024px] xl:max-w-[1280px] h-full bg-card relative shadow-xl">
         {/* Screen Content */}
-        <div className="w-full h-full overflow-y-auto">
+        <div className="w-full h-full overflow-y-auto flex flex-col pb-16">
           {activeScreen === "dashboard" && (
-            <DashboardScreen 
-              onRoomClick={handleRoomClick}
-              onAlertClick={() => setActiveScreen("alerts")}
-            />
+            <Suspense fallback={<ScreenFallback label="Dashboard" />}>
+              <DashboardScreen 
+                onRoomClick={handleRoomClick}
+                onAlertClick={() => setActiveScreen("alerts")}
+              />
+            </Suspense>
           )}
           
           {activeScreen === "roomDetails" && selectedRoomId && (
@@ -354,17 +377,51 @@ function AppContent() {
           )}
           
           {activeScreen === "adminDashboard" && (
-            <AdminDashboard 
-              onBack={() => setActiveScreen("dashboard")} 
-              onLogout={handleLogout}
-            />
+            <Suspense fallback={<ScreenFallback label="Admin dashboard" />}>
+              <AdminDashboard 
+                onBack={() => setActiveScreen("dashboard")} 
+                onLogout={handleLogout}
+              />
+            </Suspense>
           )}
           
           {activeScreen === "hrDashboard" && (
-            <HRDashboard 
-              onBack={() => setActiveScreen("dashboard")} 
-              onLogout={handleLogout}
-            />
+            <Suspense fallback={<ScreenFallback label="HR dashboard" />}>
+              <HRDashboard 
+                onBack={() => setActiveScreen("dashboard")} 
+                onLogout={handleLogout}
+              />
+            </Suspense>
+          )}
+          
+          {activeScreen === "smartPlug" && (
+            <div className="p-4">
+              <div className="flex items-center mb-4">
+                <button
+                  onClick={handleBackToDashboard}
+                  className="mr-3 p-2 text-gray-600 hover:bg-gray-100 rounded-full"
+                >
+                  ←
+                </button>
+                <h1 className="text-xl font-semibold">Smart Plug Control</h1>
+              </div>
+              <SmartPlugController />
+            </div>
+          )}
+
+          {activeScreen === "smartPlugTest" && (
+            <div className="p-4">
+              <div className="flex items-center mb-4">
+                <button
+                  onClick={handleBackToSettings}
+                  className="mr-3 p-2 text-gray-600 hover:bg-gray-100 rounded-full"
+                >
+                  ←
+                </button>
+                <h1 className="text-xl font-semibold">Smart Plug Test</h1>
+              </div>
+              <SmartPlugTest />
+            </div>
           )}
           
           {activeScreen === "alerts" && (
@@ -372,7 +429,9 @@ function AppContent() {
           )}
           
           {activeScreen === "reports" && (
-            <ReportsScreen onBack={handleBackToDashboard} />
+            <Suspense fallback={<ScreenFallback label="Reports" />}>
+              <ReportsScreen onBack={handleBackToDashboard} />
+            </Suspense>
           )}
           
           {activeScreen === "settings" && (
@@ -395,8 +454,7 @@ function AppContent() {
           )}
         </div>
 
-        {/* Bottom Navigation - only show when logged in and not on specific screens */}
-        {/* Don't show BottomNav for AdminDashboard or HRDashboard as they have their own navigation */}
+        {/* Bottom Navigation */}
         {user && 
          !["editProfile", "changePassword", "roomDetails", "adminDashboard", "hrDashboard"].includes(activeScreen) && (
           <BottomNav 
@@ -409,6 +467,7 @@ function AppContent() {
         )}
       </div>
       <Toaster />
+      {user && <NotificationPrompt />}
     </div>
   );
 }

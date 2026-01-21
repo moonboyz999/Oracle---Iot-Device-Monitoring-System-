@@ -50,6 +50,7 @@ interface AdminLogsViewerProps {
   setSearchQuery: (query: string) => void;
   dateFilter: string;
   setDateFilter: (date: string) => void;
+  onMaintenanceStatusUpdate?: (logId: string, status: 'pending' | 'in-progress' | 'completed') => void;
 }
 
 export function AdminLogsViewer({
@@ -58,7 +59,8 @@ export function AdminLogsViewer({
   searchQuery,
   setSearchQuery,
   dateFilter,
-  setDateFilter
+  setDateFilter,
+  onMaintenanceStatusUpdate
 }: AdminLogsViewerProps) {
   const { t, isDarkMode } = useApp();
   const [logTab, setLogTab] = useState<LogTabType>('activity');
@@ -303,6 +305,28 @@ export function AdminLogsViewer({
                       )}
                     </div>
                   </div>
+                  {onMaintenanceStatusUpdate && log.status !== 'completed' && (
+                    <div className="flex gap-2 mt-3 pt-3 border-t border-gray-200 dark:border-gray-700">
+                      {log.status === 'pending' && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => onMaintenanceStatusUpdate(log.id, 'in-progress')}
+                          className="text-xs"
+                        >
+                          Mark In Progress
+                        </Button>
+                      )}
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => onMaintenanceStatusUpdate(log.id, 'completed')}
+                        className="text-xs text-green-600 hover:text-green-700 hover:bg-green-50"
+                      >
+                        Mark Completed
+                      </Button>
+                    </div>
+                  )}
                 </Card>
               ))
             )}

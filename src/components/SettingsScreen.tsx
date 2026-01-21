@@ -4,7 +4,7 @@ import { Switch } from "./ui/switch";
 import { Button } from "./ui/button";
 import { Avatar, AvatarFallback } from "./ui/avatar";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useApp } from "../lib/AppContext";
 import { Language } from "../lib/translations";
 
@@ -18,10 +18,32 @@ interface SettingsScreenProps {
 }
 
 export function SettingsScreen({ onBack, onLogout, onEditProfile, onChangePassword, onAdminDashboard, onHRDashboard }: SettingsScreenProps) {
-  const { isDarkMode, toggleDarkMode, language, setLanguage, t } = useApp();
-  const [notifications, setNotifications] = useState(true);
-  const [emailAlerts, setEmailAlerts] = useState(true);
-  const [criticalOnly, setCriticalOnly] = useState(false);
+  const { isDarkMode, toggleDarkMode, language, setLanguage, t, user, userRole, userEmail, notifications, setNotifications, criticalOnly, setCriticalOnly } = useApp();
+
+  const [permissionStatus, setPermissionStatus] = useState<NotificationPermission | "unsupported">("default");
+
+  useEffect(() => {
+    // Track Notification.permission so we can surface OS-level state to users
+    if (typeof Notification === "undefined") {
+      setPermissionStatus("unsupported");
+      return;
+    }
+
+    const updateStatus = () => setPermissionStatus(Notification.permission);
+    updateStatus();
+    window.addEventListener("focus", updateStatus);
+    return () => window.removeEventListener("focus", updateStatus);
+  }, []);
+
+  const displayName = user?.displayName || userEmail?.split("@")[0] || t('hostelAdmin');
+  const email = userEmail || user?.email || '';
+  const roleLabel = userRole ? userRole.charAt(0).toUpperCase() + userRole.slice(1) : t('admin');
+  const initials = displayName
+    .split(' ')
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((word) => word[0]?.toUpperCase())
+    .join('') || 'U';
 
   return (
     <div className="min-h-screen bg-background pb-24">
@@ -45,13 +67,13 @@ export function SettingsScreen({ onBack, onLogout, onEditProfile, onChangePasswo
           <div className="flex items-center gap-4">
             <Avatar className="w-16 h-16 bg-secondary/50">
               <AvatarFallback className="bg-secondary/50 text-primary text-xl">
-                JD
+                {initials}
               </AvatarFallback>
             </Avatar>
             <div className="flex-1">
-              <h3 className="text-card-foreground">John Doe</h3>
-              <p className="text-sm text-muted-foreground">{t('admin')}</p>
-              <p className="text-sm text-muted-foreground">john.doe@hostel.edu</p>
+              <h3 className="text-card-foreground">{displayName}</h3>
+              <p className="text-sm text-muted-foreground">{roleLabel}</p>
+              <p className="text-sm text-muted-foreground">{email}</p>
             </div>
           </div>
         </Card>
@@ -112,17 +134,6 @@ export function SettingsScreen({ onBack, onLogout, onEditProfile, onChangePasswo
 
             <div className="p-4 flex items-center justify-between">
               <div className="flex-1">
-                <p>{t('emailAlerts')}</p>
-                <p className="text-sm text-muted-foreground">{t('getAlertsEmail')}</p>
-              </div>
-              <Switch 
-                checked={emailAlerts}
-                onCheckedChange={setEmailAlerts}
-              />
-            </div>
-
-            <div className="p-4 flex items-center justify-between">
-              <div className="flex-1">
                 <p>{t('criticalAlertsOnly')}</p>
                 <p className="text-sm text-muted-foreground">{t('onlyHighPriority')}</p>
               </div>
@@ -131,46 +142,43 @@ export function SettingsScreen({ onBack, onLogout, onEditProfile, onChangePasswo
                 onCheckedChange={setCriticalOnly}
               />
             </div>
+
+            <div className="p-4 bg-muted/40 flex flex-col gap-2 text-sm">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2 text-muted-foreground">
+                  <Bell className="w-4 h-4" />
+                  <span>Notifications status</span>
+                </div>
+                <span
+                  className={`px-2.5 py-1 rounded-full text-xs font-medium ${
+                    !notifications
+                      ? 'bg-amber-100 text-amber-800'
+                      : permissionStatus === 'granted'
+                        ? 'bg-emerald-100 text-emerald-800'
+                        : permissionStatus === 'denied'
+                          ? 'bg-rose-100 text-rose-800'
+                          : permissionStatus === 'unsupported'
+                            ? 'bg-slate-200 text-slate-700'
+                            : 'bg-amber-100 text-amber-800'
+                  }`}
+                >
+                  {!notifications
+                    ? 'Disabled in app'
+                    : permissionStatus === 'granted'
+                      ? 'Notifications enabled'
+                      : permissionStatus === 'denied'
+                        ? 'Blocked by device settings'
+                        : permissionStatus === 'unsupported'
+                          ? 'Not supported on this device'
+                          : 'Permission needed'}
+                </span>
+              </div>
+              {notifications && permissionStatus === 'denied' && (
+                <p className="text-xs text-muted-foreground">Allow notifications in your device settings to receive alerts.</p>
+              )}
+            </div>
           </Card>
         </div>
-
-        {/* Management Dashboards */}
-        {(onAdminDashboard || onHRDashboard) && (
-          <div>
-            <h3 className="mb-3 text-foreground">Management Dashboards</h3>
-            <Card className="bg-card divide-y divide-border">
-              {onAdminDashboard && (
-                <button 
-                  onClick={onAdminDashboard}
-                  className="w-full p-4 flex items-center justify-between hover:bg-muted/50 transition-colors"
-                >
-                  <div className="flex items-center gap-3">
-                    <div className="p-2 bg-secondary/30 rounded-xl">
-                      <BarChart3 className="w-5 h-5 text-primary" />
-                    </div>
-                    <span>{t('adminDashboard')}</span>
-                  </div>
-                  <ChevronRight className="w-5 h-5 text-muted-foreground" />
-                </button>
-              )}
-              
-              {onHRDashboard && (
-                <button 
-                  onClick={onHRDashboard}
-                  className="w-full p-4 flex items-center justify-between hover:bg-muted/50 transition-colors"
-                >
-                  <div className="flex items-center gap-3">
-                    <div className="p-2 bg-secondary/30 rounded-xl">
-                      <FileBarChart className="w-5 h-5 text-primary" />
-                    </div>
-                    <span>{t('hrDashboard')}</span>
-                  </div>
-                  <ChevronRight className="w-5 h-5 text-muted-foreground" />
-                </button>
-              )}
-            </Card>
-          </div>
-        )}
 
         {/* Appearance & Language */}
         <div>
@@ -206,7 +214,7 @@ export function SettingsScreen({ onBack, onLogout, onEditProfile, onChangePasswo
                   <p className="text-sm text-muted-foreground">{t('selectLanguage')}</p>
                 </div>
               </div>
-              <Select value={language} onValueChange={(value) => setLanguage(value as Language)}>
+              <Select value={language} onValueChange={(value: string) => setLanguage(value as Language)}>
                 <SelectTrigger className="bg-card border-border">
                   <SelectValue placeholder={t('selectLanguage')} />
                 </SelectTrigger>

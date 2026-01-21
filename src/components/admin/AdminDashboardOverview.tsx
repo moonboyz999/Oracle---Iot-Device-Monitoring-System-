@@ -62,14 +62,25 @@ export function AdminDashboardOverview({
 
       {/* System Notification Banner */}
       <div className="px-6">
-        <div className="bg-orange-50 dark:bg-orange-900/20 border border-orange-200 dark:border-orange-800 rounded-2xl p-4 flex items-start gap-3">
-          <AlertCircle className="w-5 h-5 text-orange-600 dark:text-orange-400 flex-shrink-0 mt-0.5" />
-          <div>
-            <p className="text-sm text-orange-900 dark:text-orange-200">
-              <span className="font-semibold">{stats.offlineDevices} {t('devicesOffline')}</span> - Block C sensors require attention
-            </p>
+        {stats.offlineDevices > 0 ? (
+          <div className="bg-orange-50 dark:bg-orange-900/20 border border-orange-200 dark:border-orange-800 rounded-2xl p-4 flex items-start gap-3">
+            <AlertCircle className="w-5 h-5 text-orange-600 dark:text-orange-400 flex-shrink-0 mt-0.5" />
+            <div>
+              <p className="text-sm text-orange-900 dark:text-orange-200">
+                <span className="font-semibold">{stats.offlineDevices} {stats.offlineDevices === 1 ? 'device is' : 'devices are'} offline</span> - Devices require attention
+              </p>
+            </div>
           </div>
-        </div>
+        ) : (
+          <div className="bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded-2xl p-4 flex items-start gap-3">
+            <CheckCircle2 className="w-5 h-5 text-green-600 dark:text-green-400 flex-shrink-0 mt-0.5" />
+            <div>
+              <p className="text-sm text-green-900 dark:text-green-200">
+                <span className="font-semibold">All devices online</span> - System running smoothly
+              </p>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Analytics Cards */}
@@ -112,7 +123,7 @@ export function AdminDashboardOverview({
               </div>
             </div>
             <p className="text-2xl text-[#263238] dark:text-white mb-1">{stats.activeDevices}</p>
-            <p className="text-xs text-gray-600 dark:text-gray-400">{t('activeDevices')}</p>
+            <p className="text-xs text-gray-600 dark:text-gray-400">Active Devices</p>
           </Card>
 
           <Card className="p-4 bg-white dark:bg-[#2A2A2A] border-[#E0E0E0] dark:border-gray-700 col-span-2">
